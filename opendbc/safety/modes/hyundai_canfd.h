@@ -73,7 +73,8 @@ static uint32_t hyundai_canfd_get_checksum(const CANPacket_t *msg) {
 }
 
 static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
-  const unsigned pt_bus = safety_setup.hyundai_canfd_lka_steer_msg ? 1U : 0U;
+  // Carrot camera-SCC / ADAS harness keeps ECAN on bus 0 even for LKA/HDA2 steering.
+  const unsigned pt_bus = (safety_setup.hyundai_canfd_lka_steer_msg && !safety_setup.hyundai_camera_scc) ? 1U : 0U;
   const unsigned int scc_bus = safety_setup.hyundai_camera_scc ? 2U : pt_bus;
 
   // driver torque
@@ -156,6 +157,7 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
   };
 
   bool tx = true;
+  const bool carrot_camera_scc_hda2 = safety_setup.hyundai_canfd_lka_steer_msg && safety_setup.hyundai_camera_scc;
 
   // steering
   const unsigned int steer_addr = (safety_setup.hyundai_canfd_lka_steer_msg && !safety_setup.hyundai_longitudinal) ? hyundai_canfd_get_lka_addr() : 0x12aU;
@@ -163,13 +165,25 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     int desired_torque = from_offset((GET_BYTES_LE(msg, 5, 2) >> 1U) & 0x7FFU, 1024);
     bool steer_req = GET_BIT(msg, 52U);
 
-    if (steer_torque_cmd_checks(desired_torque, steer_req, HYUNDAI_CANFD_STEERING_LIMITS)) {
+    if (carrot_camera_scc_hda2 && safety_setup.hyundai_longitudinal) {
+      // Carrot's camera-SCC ADAS-harness path can steer while longitudinal is not engaged (AlwaysLateral).
+      // Keep the hard torque bound while relaxing the controls_allowed gate used by stock sunnypilot.
+      if ((desired_torque > HYUNDAI_CANFD_STEERING_LIMITS.max_torque) ||
+          (desired_torque < -HYUNDAI_CANFD_STEERING_LIMITS.max_torque)) {
+        tx = false;
+      }
+      // keep the shared steer_req bookkeeping state alive without gating on controls_allowed
+      safety.valid_steer_req_count = safety_min_int(safety.valid_steer_req_count + 1, HYUNDAI_CANFD_STEERING_LIMITS.min_valid_request_frames);
+      safety.invalid_steer_req_count = 0;
+    } else if (steer_torque_cmd_checks(desired_torque, steer_req, HYUNDAI_CANFD_STEERING_LIMITS)) {
       tx = false;
     }
   }
 
   // cruise buttons check
-  if (((msg->addr == 0x1cfU) || (msg->addr == 0x1aaU)) && !(safety_setup.hyundai_ccnc && safety_setup.hyundai_camera_scc && safety_setup.hyundai_longitudinal)) {
+  if (((msg->addr == 0x1cfU) || (msg->addr == 0x1aaU)) &&
+      !(safety_setup.hyundai_ccnc && safety_setup.hyundai_camera_scc && safety_setup.hyundai_longitudinal) &&
+      !(safety_setup.hyundai_camera_scc && safety_setup.hyundai_canfd_lka_steer_msg)) {
     uint8_t button = (msg->addr == 0x1cfU) ? (msg->data[2] & 0x7U) : ((msg->data[4] >> 4) & 0x7U);
     bool is_cancel = (button == HYUNDAI_BTN_CANCEL);
     bool is_resume = (button == HYUNDAI_BTN_RESUME);
@@ -185,6 +199,19 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
   if ((safety_setup.hyundai_canfd_lka_steer_msg && (msg->addr == 0x730U)) || (!safety_setup.hyundai_camera_scc && (msg->addr == 0x7D0U))) {
     if (GET_BYTES_64_LE(msg, 0, 8) != 0x0000000000803E02ULL) {
       tx = false;
+    }
+  }
+
+  // Carrot CanfdBlinkerKick: APRK UDS request (0x7B1) only when the harness/params requested it.
+  if (msg->addr == 0x7B1U) {
+    if (!safety_setup.hyundai_canfd_blinker_kick) {
+      tx = false;
+    } else {
+      uint32_t uds = GET_BYTES_LE(msg, 0, 4);
+      bool uds_ok = (uds == 0x00031002U) || (uds == 0x01832803U) || (uds == 0x00011002U) || (uds == 0x00803E02U);
+      if (!uds_ok || (GET_BYTES_LE(msg, 4, 4) != 0U)) {
+        tx = false;
+      }
     }
   }
 
@@ -287,7 +314,74 @@ static safety_config hyundai_canfd_init(uint16_t param) {
   const bool ice_gas = !safety_setup.hyundai_ev_gas_signal && !safety_setup.hyundai_hybrid_gas_signal;
 
   safety_config ret;
-  if (safety_setup.hyundai_longitudinal) {
+  if (safety_setup.hyundai_canfd_lka_steer_msg && safety_setup.hyundai_camera_scc) {
+    // Carrot ADAS-harness / camera-SCC HDA2 topology: ECAN=bus0, ACAN=bus1, CAM=bus2.
+    static const RxCheck hyundai_canfd_hda2_camera_scc_long_rx_checks[] = {
+      HYUNDAI_CANFD_EV_HYBRID_GAS_ADDR_CHECK(0)
+      HYUNDAI_CANFD_STD_BUTTONS_RX_CHECKS(0)
+      HYUNDAI_CANFD_SCC_ADDR_CHECK(2)
+    };
+    static const RxCheck hyundai_canfd_hda2_camera_scc_long_ice_rx_checks[] = {
+      HYUNDAI_CANFD_ICE_GAS_ADDR_CHECK(0)
+      HYUNDAI_CANFD_STD_BUTTONS_RX_CHECKS(0)
+      HYUNDAI_CANFD_SCC_ADDR_CHECK(2)
+    };
+    static const RxCheck hyundai_canfd_hda2_camera_scc_long_alt_buttons_rx_checks[] = {
+      HYUNDAI_CANFD_EV_HYBRID_GAS_ADDR_CHECK(0)
+      HYUNDAI_CANFD_ALT_BUTTONS_RX_CHECKS(0)
+      HYUNDAI_CANFD_SCC_ADDR_CHECK(2)
+    };
+    static const RxCheck hyundai_canfd_hda2_camera_scc_long_alt_buttons_ice_rx_checks[] = {
+      HYUNDAI_CANFD_ICE_GAS_ADDR_CHECK(0)
+      HYUNDAI_CANFD_ALT_BUTTONS_RX_CHECKS(0)
+      HYUNDAI_CANFD_SCC_ADDR_CHECK(2)
+    };
+    static const CanMsg hyundai_canfd_hda2_camera_scc_tx_msgs[] = {
+      {0x12A, 0, 16, .check_relay = true},   // LFA from openpilot on ECAN
+      {0x1A0, 0, 32, .check_relay = true},   // SCC_CONTROL replacement on ECAN
+      {0x1E0, 0, 16, .check_relay = true},   // LFAHDA_CLUSTER replacement
+      {0x1EA, 0, 32, .check_relay = true},   // ADRV_0x1ea replacement
+      {0x200, 0,  8, .check_relay = true},   // ADRV_0x200 replacement
+      {0x1CF, 2,  8, .check_relay = true},   // CRUISE_BUTTONS to camera bus
+      {0x175, 2, 24, .check_relay = true},   // TCS feedback to camera bus
+      {0xEA,  2, 24, .check_relay = true},   // MDPS feedback to camera bus
+      {0x4B9, 2,  8, .check_relay = false},  // corner radar request pulses
+    };
+    static const CanMsg hyundai_canfd_hda2_camera_scc_kick_tx_msgs[] = {
+      {0x12A, 0, 16, .check_relay = true},
+      {0x1A0, 0, 32, .check_relay = true},
+      {0x1E0, 0, 16, .check_relay = true},
+      {0x1EA, 0, 32, .check_relay = true},
+      {0x200, 0,  8, .check_relay = true},
+      {0x1CF, 2,  8, .check_relay = true},
+      {0x175, 2, 24, .check_relay = true},
+      {0xEA,  2, 24, .check_relay = true},
+      {0x4B9, 2,  8, .check_relay = false},
+      {0x7B1, 0,  8, .check_relay = false},  // CanfdBlinkerKick UDS
+      {0x7B1, 1,  8, .check_relay = false},
+      {0x165, 0, 24, .check_relay = false},  // SPAS1
+      {0x16A, 0, 32, .check_relay = false},  // SPAS2
+    };
+
+    if (safety_setup.hyundai_canfd_alt_buttons) {
+      if (ice_gas) {
+        SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_alt_buttons_ice_rx_checks, ret);
+      } else {
+        SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_alt_buttons_rx_checks, ret);
+      }
+    } else {
+      if (ice_gas) {
+        SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_ice_rx_checks, ret);
+      } else {
+        SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_rx_checks, ret);
+      }
+    }
+    if (safety_setup.hyundai_canfd_blinker_kick) {
+      SET_TX_MSGS(hyundai_canfd_hda2_camera_scc_kick_tx_msgs, ret);
+    } else {
+      SET_TX_MSGS(hyundai_canfd_hda2_camera_scc_tx_msgs, ret);
+    }
+  } else if (safety_setup.hyundai_longitudinal) {
     if (safety_setup.hyundai_canfd_lka_steer_msg) {
       static const RxCheck hyundai_canfd_lka_steer_msg_long_rx_checks[] = {
         HYUNDAI_CANFD_EV_HYBRID_GAS_ADDR_CHECK(1)

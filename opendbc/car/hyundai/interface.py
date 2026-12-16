@@ -1,6 +1,6 @@
 from opendbc.car import Bus, get_safety_config, structs, uds
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, HyundaiSafetyFlags
+from opendbc.car.hyundai.values import HyundaiFlags, HyundaiExtFlags, CAR, DBC, HyundaiSafetyFlags
 from opendbc.car.hyundai.radar_interface import RADAR_START_ADDR
 from opendbc.car.interfaces import CarInterfaceBase
 from opendbc.car.disable_ecu import disable_ecu
@@ -11,6 +11,36 @@ from opendbc.car.hyundai.radar_interface import RadarInterface
 from opendbc.sunnypilot.car.hyundai.escc import ESCC_MSG
 from opendbc.sunnypilot.car.hyundai.longitudinal.helpers import get_longitudinal_tune
 from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP, HyundaiSafetyFlagsSP
+
+try:
+  from openpilot.common.params import Params
+except Exception:
+  Params = None
+
+
+class _EmptyParams:
+  def get_int(self, key: str) -> int:
+    return 0
+
+  def get_bool(self, key: str) -> bool:
+    return False
+
+
+def _get_params_obj():
+  if Params is None:
+    return _EmptyParams()
+  try:
+    return Params()
+  except Exception:
+    return _EmptyParams()
+
+
+def _kick_compatible(fingerprint, bus: int, camera_scc: bool) -> bool:
+  # Matches Carrot's camera-SCC harness contract: SPAS1/SPAS2 sizes plus a known blinker stalk frame on ECAN.
+  messages = fingerprint.get(bus, {})
+  return bool(camera_scc and bus % 4 == 0 and messages.get(0x165) == 24 and messages.get(0x16A) == 32 and
+              (messages.get(0x3C1) == 8 or messages.get(0x417) == 8))
+
 
 ButtonType = structs.CarState.ButtonEvent.Type
 Ecu = structs.CarParams.Ecu
@@ -29,25 +59,46 @@ class CarInterface(CarInterfaceBase):
   @staticmethod
   def _get_params(ret: structs.CarParams, candidate, fingerprint, car_fw, alpha_long, is_release, docs) -> structs.CarParams:
     ret.brand = "hyundai"
+    params = _get_params_obj()
+    camera_scc = int(params.get_int("HyundaiCameraSCC"))
+    hda2_param = int(params.get_int("CanfdHDA2")) > 0
+    enable_radar_tracks = int(params.get_int("EnableRadarTracks"))
+    cluster_direct_tx = bool(params.get_bool("HyundaiCanfdClusterDirectTx"))
+    blinker_kick = bool(params.get_bool("CanfdBlinkerKick"))
 
     if ret.flags & HyundaiFlags.CANFD:
       # Shared configuration for CAN-FD cars
 
-      # "LKA steering" if LKAS or LKAS_ALT messages are seen coming from the camera.
-      # Generally means our LKAS message is forwarded to another ECU (commonly ADAS ECU)
-      # that finally retransmits our steering command in LFA or LFA_ALT to the MDPS.
-      # "LFA steering" if camera directly sends LFA to the MDPS
+      # "LKA steering" if LKAS or LKAS_ALT messages are seen coming from the camera, or the Carrot
+      # HDA2/ADAS-harness params explicitly select the HDA2 topology.
       cam_can = CanBus(None, fingerprint).CAM
-      lka_steering = 0x50 in fingerprint[cam_can] or 0x110 in fingerprint[cam_can]
-      CAN = CanBus(None, fingerprint, lka_steering)
+      lka_from_fp = 0x50 in fingerprint[cam_can] or 0x110 in fingerprint[cam_can]
+      if candidate == CAR.KIA_EV6 and camera_scc == 0 and not hda2_param and not lka_from_fp:
+        # Auto-detect the Carrot ADAS-harness topology on EV6 when the explicit params are unset:
+        # ECAN carries the vehicle, ACAN carries LKAS/ADRV, and CAM carries LFA/SCC_CONTROL only.
+        base_can = CanBus(None, fingerprint, False, camera_scc=False)
+        acan = fingerprint.get(base_can.ACAN, {})
+        if 0x50 in acan and 0x1a0 in fingerprint[cam_can] and 0x35 in fingerprint[base_can.ECAN]:
+          camera_scc = 1
+          hda2_param = True
+          # refresh derived values after mutation
+          ret.flags |= HyundaiFlags.CANFD_CAMERA_SCC.value
+      adas_harness = camera_scc > 0 and hda2_param
+      lka_steering = lka_from_fp or adas_harness
+      CAN = CanBus(None, fingerprint, lka_steering, camera_scc=bool(camera_scc > 0 or ret.flags & HyundaiFlags.CANFD_CAMERA_SCC))
 
       ret.alphaLongitudinalAvailable = not (ret.flags & HyundaiFlags.CANFD_NO_RADAR_DISABLE)
-      if lka_steering and Ecu.adas not in [fw.ecu for fw in car_fw]:
+      if lka_steering and not adas_harness and Ecu.adas not in [fw.ecu for fw in car_fw]:
         # this needs to be figured out for cars without an ADAS ECU
         ret.alphaLongitudinalAvailable = False
+      if camera_scc > 0 and camera_scc < 3:
+        ret.alphaLongitudinalAvailable = True
 
       if 0x1ba in fingerprint[CAN.ECAN]:
         ret.flags |= HyundaiFlags.HAS_BSM.value
+      if cluster_direct_tx:
+        # Carrot uses bit 27 for CANFD_CLUSTER_DIRECT_TX; sunnypilot uses the same bit for HAS_BSM.
+        ret.flags |= (1 << 27)
 
       # Check if the car is hybrid. Only HEV/PHEV cars have 0xFA on E-CAN.
       if 0xFA in fingerprint[CAN.ECAN]:
@@ -56,7 +107,10 @@ class CarInterface(CarInterfaceBase):
       if lka_steering:
         # detect LKA steering
         ret.flags |= HyundaiFlags.CANFD_LKA_STEER_MSG.value
-        if 0x110 in fingerprint[CAN.CAM]:
+        if adas_harness:
+          if 0x110 in fingerprint[CAN.ACAN]:
+            ret.flags |= HyundaiFlags.CANFD_LKA_STEER_MSG_ALT.value
+        elif 0x110 in fingerprint[CAN.CAM]:
           ret.flags |= HyundaiFlags.CANFD_LKA_STEER_MSG_ALT.value
       else:
         # no LKA steering
@@ -65,6 +119,9 @@ class CarInterface(CarInterfaceBase):
         if not ret.flags & HyundaiFlags.CANFD_RADAR_SCC:
           ret.flags |= HyundaiFlags.CANFD_CAMERA_SCC.value
 
+      if camera_scc > 0:
+        ret.flags |= HyundaiFlags.CANFD_CAMERA_SCC.value
+
       # Some LKA steering cars have alternative messages for gear checks
       # ICE cars do not have 0x130; GEARS message on 0x40 or 0x70 instead
       if 0x130 not in fingerprint[CAN.ECAN]:
@@ -72,6 +129,21 @@ class CarInterface(CarInterfaceBase):
           ret.flags |= HyundaiFlags.CANFD_ALT_GEARS_2.value
         else:
           ret.flags |= HyundaiFlags.CANFD_ALT_GEARS.value
+
+      ext_flags = 0
+      if 0x1fa in fingerprint[CAN.ECAN]:
+        ext_flags |= HyundaiExtFlags.NAVI_CLUSTER
+      if 0x210 in fingerprint[CAN.ACAN]:
+        ext_flags |= HyundaiExtFlags.RADAR_GROUP1
+      elif 0x400 in fingerprint[CAN.ACAN] and 0x41D in fingerprint[CAN.ACAN]:
+        ext_flags |= HyundaiExtFlags.RADAR_GROUP3
+      if all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x235, 0x249)):
+        ext_flags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_235
+      if all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x180, 0x185)):
+        ext_flags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_180
+      if ret.flags & HyundaiFlags.CANFD_CAMERA_SCC and fingerprint[CAN.CAM].get(0x1EA) == 32:
+        ext_flags |= HyundaiExtFlags.CANFD_INDICATOR_HOLD
+      ret.extFlags = int(ext_flags)
 
       cfgs = [get_safety_config(structs.CarParams.SafetyModel.hyundaiCanfd), ]
       if CAN.ECAN >= 4:
@@ -86,6 +158,10 @@ class CarInterface(CarInterfaceBase):
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_ALT_BUTTONS.value
       if ret.flags & HyundaiFlags.CANFD_CAMERA_SCC:
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CAMERA_SCC.value
+      if cluster_direct_tx and ret.flags & HyundaiFlags.CANFD_CAMERA_SCC:
+        ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_CLUSTER_DIRECT_TX.value
+      if blinker_kick and _kick_compatible(fingerprint, CAN.ECAN, bool(ret.flags & HyundaiFlags.CANFD_CAMERA_SCC)):
+        ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_BLINKER_KICK.value
 
     else:
       # Shared configuration for non CAN-FD cars
@@ -134,6 +210,16 @@ class CarInterface(CarInterfaceBase):
 
     ret.radarUnavailable = RADAR_START_ADDR not in fingerprint[1] or Bus.radar not in DBC[ret.carFingerprint]
     ret.openpilotLongitudinalControl = alpha_long and ret.alphaLongitudinalAvailable
+    if ret.flags & HyundaiFlags.CANFD and camera_scc > 0:
+      # Carrot camera-SCC / ADAS-harness configuration: radar/corner radar is reachable and
+      # values 1/2 force openpilot longitudinal control regardless of the generic alpha toggle.
+      ret.radarUnavailable = False
+      if camera_scc < 3:
+        ret.openpilotLongitudinalControl = True
+      elif camera_scc == 3:
+        ret.openpilotLongitudinalControl = False
+    elif ret.flags & HyundaiFlags.CANFD and enable_radar_tracks != 0:
+      ret.radarUnavailable = False
     ret.pcmCruise = not ret.openpilotLongitudinalControl
     ret.longitudinalActuatorDelay = 0.5
 
@@ -168,7 +254,8 @@ class CarInterface(CarInterfaceBase):
     # "LFA steering" if camera directly sends LFA to the MDPS
     cam_can = CanBus(None, fingerprint).CAM
     lka_steering = 0x50 in fingerprint[cam_can] or 0x110 in fingerprint[cam_can]
-    CAN = CanBus(None, fingerprint, lka_steering)
+    CAN = CanBus(None, fingerprint, lka_steering,
+                 camera_scc=bool(stock_cp.flags & HyundaiFlags.CANFD_CAMERA_SCC))
 
     if not stock_cp.flags & HyundaiFlags.CANFD:
       # TODO-SP: add route with ESCC message for process replay

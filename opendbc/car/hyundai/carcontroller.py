@@ -31,6 +31,14 @@ MAX_ANGLE_CONSECUTIVE_FRAMES = 2
 CANCEL_BUTTON_DELAY_FRAMES = 10
 
 
+def _read_int_param(name: str, default: int = 0) -> int:
+  try:
+    from openpilot.common.params import Params
+    return int(Params().get_int(name))
+  except Exception:
+    return default
+
+
 def process_hud_alert(enabled, fingerprint, hud_control):
   sys_warning = (hud_control.visualAlert in (VisualAlert.steerRequired, VisualAlert.ldw))
 
@@ -68,9 +76,13 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.CAN = CanBus(CP)
     self.params = CarControllerParams(CP)
     self.packer = CANPacker(dbc_names[Bus.pt])
+    self.packer_carrot = CANPacker("hyundai_canfd_generated_carrot")
+    self.is_camera_scc_adas = bool((CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and (CP.flags & HyundaiFlags.CANFD_CAMERA_SCC))
+    self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
     self.angle_limit_counter = 0
 
     self.accel_last = 0
+    self.accel_value_last = 0.0
     self.apply_torque_last = 0
     self.car_fingerprint = CP.carFingerprint
     self.last_button_frame = 0
@@ -82,6 +94,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     MadsCarController.update_mads(self, self.CP, CC, CC_SP, self.frame)
     if self.frame % 5 == 0:
       LongitudinalController.update_longitudinal(self, CC, CS)
+
+    if self.frame % 50 == 0:
+      self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
 
     actuators = CC.actuators
     hud_control = CC.hudControl
@@ -97,6 +112,11 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     if not CC.latActive:
       apply_torque = 0
+
+    if self.is_camera_scc_adas and getattr(CS, "lfa", None) is None:
+      # Wait for the camera-side LFA template before emitting steering frames.
+      apply_torque = 0
+      apply_steer_req = False
 
     self.apply_torque_last = apply_torque
 
@@ -198,7 +218,37 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     return can_sends
 
+  def create_canfd_camera_scc_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
+    can_sends = []
+    lat_active = bool(CC.latActive and getattr(CS, "lfa", None) is not None)
+
+    can_sends.extend(hyundaicanfd.create_steering_messages_camera_scc(
+      self.frame, self.packer_carrot, self.CP, self.CAN, CC, lat_active, apply_torque, CS,
+      0.0, 0.0, bool(self.CP.flags & HyundaiFlags.ANGLE_CONTROL) if hasattr(HyundaiFlags, "ANGLE_CONTROL") else False))
+
+    if self.frame % 5 == 0:
+      can_sends.extend(hyundaicanfd.create_lfahda_cluster_camera_scc(
+        self.packer_carrot, CS, self.CAN, bool(CC.longActive), lat_active))
+
+    if self.CP.openpilotLongitudinalControl:
+      if self.frame % 2 == 0:
+        msg, self.accel_value_last = hyundaicanfd.create_acc_control_scc2(
+          self.packer_carrot, self.CAN, CC.enabled, self.accel_value_last, accel, stopping,
+          CC.cruiseControl.override, set_speed_in_units, hud_control, CS, self.tuning)
+        if msg is not None:
+          can_sends.append(msg)
+        can_sends.extend(hyundaicanfd.create_tcs_messages(self.packer_carrot, self.CAN, CS))
+
+      can_sends.extend(hyundaicanfd.create_camera_scc_messages(
+        self.CP, self.packer_carrot, self.CAN, self.frame, CC, CS, hud_control,
+        self.enable_corner_radar, stopping))
+
+    return can_sends
+
   def create_canfd_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
+    if self.is_camera_scc_adas:
+      return self.create_canfd_camera_scc_msgs(apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC)
+
     can_sends = []
 
     lka_steering = self.CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG

@@ -22,6 +22,10 @@ __pycache__/
 opendbc/can/build/
 opendbc/can/obj/
 opendbc/dbc/*_generated.dbc
+!opendbc/dbc/hyundai_canfd_radar_generated.dbc
+!opendbc/dbc/hyundai_canfd_corner_radar_180_generated.dbc
+!opendbc/dbc/hyundai_canfd_corner_radar_235_generated.dbc
+!opendbc/dbc/hyundai_canfd_corner_radar_430_generated.dbc
 
 cppcheck-addon-ctu-file-list
 opendbc/safety/tests/coverage-out

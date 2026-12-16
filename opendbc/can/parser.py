@@ -126,6 +126,7 @@ class CANParser:
     self.vl_all: dict[int | str, dict[str, list[float]]] = {}
     self.ts_nanos: dict[int | str, dict[str, int]] = {}
     self.addresses: set[int] = set()
+    self.seen_addresses: set[int] = set()
     self.message_states: dict[int, MessageState] = {}
 
     for name_or_addr, freq in messages:
@@ -234,6 +235,7 @@ class CANParser:
         state = self.message_states.get(address)
         if state is None or len(dat) > 64:
           continue
+        self.seen_addresses.add(address)
         if state.parse(t, dat):
           updated_addrs.add(address)
 

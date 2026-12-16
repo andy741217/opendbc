@@ -303,6 +303,7 @@ struct CarState {
 struct RadarData @0x888ad6581cf0aacb {
   errors @3 :Error;
   points @1 :List(RadarPoint);
+  displayPoints @4 :List(RadarPoint);  # full display-only objects (separate from control points)
 
   struct Error {
     canError @0 :Bool;
@@ -319,10 +320,22 @@ struct RadarData @0x888ad6581cf0aacb {
     yRel @2 :Float32;    # m
     vRel @3 :Float32;    # m/s
 
-    deprecated :group {
-      aRel @4 :Float32; # m/s^2
-      yvRel @5 :Float32; # m/s
-      measured @6 :Bool;  # measurement VS estimate flag
+    # optional fields are valid when not NaN
+    aRel @4 :Float32; # m/s^2
+    yvRel @5 :Float32; # m/s
+    measured @6 :Bool;  # measurement VS estimate flag
+    vLead @7 :Float32; # m/s
+    aLead @8 :Float32; # m/s^2
+    jLead @9 :Float32; # m/s^3
+    radarSource @10 :RadarSource;
+    trackState @11 :UInt8; # radar-native object state; 0 when unavailable
+
+    enum RadarSource {
+      frontRadar @0;
+      scc @1;
+      corner235 @2;
+      corner180 @3;
+      corner430 @4;
     }
   }
 
@@ -470,6 +483,7 @@ struct CarParams {
 
   pcmCruise @3 :Bool;        # is openpilot's state tied to the PCM's cruise state?
   flags @64 :UInt32;         # flags for car specific quirks
+  extFlags @78 :UInt32;      # Carrot-compatible extended Hyundai flags
   alphaLongitudinalAvailable @71 :Bool;
 
   minEnableSpeed @7 :Float32;

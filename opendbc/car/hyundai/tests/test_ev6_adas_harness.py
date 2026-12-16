@@ -1,0 +1,167 @@
+import unittest
+
+from opendbc.car import gen_empty_fingerprint, structs
+from opendbc.car.hyundai import interface, radar_interface as hri
+from opendbc.car.hyundai.hyundaicanfd import CanBus
+from opendbc.car.hyundai.interface import CarInterface
+from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
+from opendbc.can import CANPacker
+from opendbc.car import structs
+
+
+RLOG_PARAMS = {
+  "HyundaiCameraSCC": 1,
+  "CanfdHDA2": 1,
+  "EnableRadarTracks": 1,
+  "EnableCornerRadar": 2,
+  "HyundaiCanfdClusterDirectTx": 1,
+  "CanfdBlinkerKick": 1,
+}
+
+
+class FakeParams:
+  def __init__(self, values):
+    self.values = values
+
+  def get_int(self, key):
+    return int(self.values.get(key, 0) or 0)
+
+  def get_bool(self, key):
+    return bool(self.values.get(key, 0))
+
+
+def ev6_adas_fingerprint():
+  fp = gen_empty_fingerprint()
+  for addr, size in {
+    0x35: 32, 0x50: 16, 0x51: 32, 0x130: 16, 0x160: 16, 0x165: 24, 0x16A: 32, 0x175: 24,
+    0x1A0: 32, 0x1AA: 16, 0x1BA: 24, 0x1CF: 8, 0x1DA: 32, 0x1E0: 16, 0x1EA: 32, 0x1FA: 32,
+    0x200: 8, 0x210: 32, 0x2A4: 24, 0x345: 8, 0x3C1: 8, 0xA0: 24, 0xEA: 24, 0x12A: 16,
+  }.items():
+    # populate the address on the bus used by the rlog ADAS-harness topology
+    if addr == 0x50:
+      fp[1][addr] = size
+    elif addr in (0x12A, 0x1A0, 0x1E0, 0x1EA, 0x200, 0x160, 0x345, 0x1DA):
+      fp[2][addr] = size
+    elif addr in (0x51, 0x210, 0x2A4):
+      fp[1][addr] = size
+    else:
+      fp[0][addr] = size
+  for addr in range(0x180, 0x185):
+    fp[1][addr] = 32
+  return fp
+
+
+class TestEV6ADASHarness(unittest.TestCase):
+  def setUp(self):
+    self._orig_params = interface.Params
+    interface.Params = lambda: FakeParams(RLOG_PARAMS)
+
+  def tearDown(self):
+    interface.Params = self._orig_params
+
+  def test_car_params_match_rlog(self):
+    cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    self.assertEqual(cp.flags, 134227977)  # CANFD_LKA_STEER_MSG | CANFD_CAMERA_SCC | EV | CANFD | HAS_BSM(bit27)
+    self.assertTrue(cp.flags & HyundaiFlags.CANFD_LKA_STEER_MSG)
+    self.assertTrue(cp.flags & HyundaiFlags.CANFD_CAMERA_SCC)
+    self.assertEqual(cp.extFlags, 532612)
+    self.assertEqual(cp.extFlags, int(HyundaiExtFlags.NAVI_CLUSTER | HyundaiExtFlags.RADAR_GROUP1 |
+                                      HyundaiExtFlags.CORNER_RADAR_OBJECTS_180 | HyundaiExtFlags.CANFD_INDICATOR_HOLD))
+    self.assertEqual(cp.safetyConfigs[-1].safetyParam, 34845)
+    self.assertEqual(cp.safetyConfigs[-1].safetyParam,
+                     int(HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.LONG | HyundaiSafetyFlags.CAMERA_SCC |
+                         HyundaiSafetyFlags.CANFD_LKA_STEER_MSG | HyundaiSafetyFlags.CANFD_CLUSTER_DIRECT_TX |
+                         HyundaiSafetyFlags.CANFD_BLINKER_KICK))
+    self.assertTrue(cp.openpilotLongitudinalControl)
+    self.assertFalse(cp.pcmCruise)
+    self.assertFalse(cp.radarUnavailable)
+    self.assertEqual(cp.safetyConfigs[-1].safetyModel, structs.CarParams.SafetyModel.hyundaiCanfd)
+
+    CAN = CanBus(cp)
+    self.assertEqual((CAN.ECAN, CAN.ACAN, CAN.CAM), (0, 1, 2))
+
+  def test_auto_detects_harness_when_params_unset(self):
+    interface.Params = lambda: FakeParams({})
+    cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], False, False, False)
+    self.assertEqual(cp.flags, 134227977)
+    self.assertEqual(cp.extFlags, 532612)
+    self.assertEqual(cp.safetyConfigs[-1].safetyParam,
+                     int(HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.LONG | HyundaiSafetyFlags.CAMERA_SCC |
+                         HyundaiSafetyFlags.CANFD_LKA_STEER_MSG))
+    self.assertTrue(cp.openpilotLongitudinalControl)
+
+  def test_can_parser_set_on_adas_harness(self):
+    cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    cp_sp = CarInterface.get_params_sp(cp, CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    ci = CarInterface(cp, cp_sp)
+    self.assertIn("carrot_pt", ci.can_parsers)
+    self.assertIn("carrot_cam", ci.can_parsers)
+    self.assertEqual(ci.can_parsers["carrot_pt"].bus, 0)
+    self.assertEqual(ci.can_parsers["carrot_cam"].bus, 2)
+
+
+if __name__ == "__main__":
+  unittest.main()
+
+
+class TestEV6ADASRadar(unittest.TestCase):
+  def setUp(self):
+    self._orig_interface_params = interface.Params
+    self._orig_radar_params = hri.Params
+    interface.Params = lambda: FakeParams(RLOG_PARAMS)
+    hri.Params = lambda: FakeParams(RLOG_PARAMS)
+    cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    cp_sp = CarInterface.get_params_sp(cp, CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    self.CP = cp
+    self.CP_SP = cp_sp
+
+  def tearDown(self):
+    interface.Params = self._orig_interface_params
+    hri.Params = self._orig_radar_params
+
+  def test_radar_parsers_selected_from_ext_flags(self):
+    ri = hri.RadarInterface(self.CP, self.CP_SP)
+    self.assertTrue(ri.radar_group1)
+    self.assertTrue(ri.radar_tracks)
+    self.assertIsNotNone(ri.rcp_tracks)
+    self.assertIsNotNone(ri.rcp_corner_objects_180)
+    self.assertIsNone(ri.rcp_corner_objects)
+    self.assertIsNotNone(ri.rcp_scc)
+
+  def test_front_tracks_and_corner_180_points(self):
+    ri = hri.RadarInterface(self.CP, self.CP_SP)
+    group1_packer = CANPacker("hyundai_canfd_radar_generated")
+    corner_packer = CANPacker("hyundai_canfd_corner_radar_180_generated")
+    scc_packer = CANPacker("hyundai_canfd_generated")
+
+    frames = []
+    for addr in range(0x210, 0x220):
+      msg = group1_packer.make_can_msg(f"RADAR_TRACK_{addr:x}", 1, {
+        "VALID_CNT1": 20, "LONG_DIST1": 20.0 + (addr - 0x210), "LAT_DIST1": -1.0,
+        "REL_SPEED1": -2.0, "REL_ACCEL1": 0.0, "LAT_SPEED1": 0.0,
+        "VALID_CNT2": 20, "LONG_DIST2": 30.0 + (addr - 0x210), "LAT_DIST2": 1.5,
+        "REL_SPEED2": 1.0, "REL_ACCEL2": 0.0, "LAT_SPEED2": 0.0,
+      })
+      frames.append((msg[0], msg[1], 1))
+    for addr in range(0x180, 0x185):
+      msg = corner_packer.make_can_msg(f"CORNER_RADAR_180_OBJECTS_{addr:x}", 1, {
+        "SLOT1_QUAL_LEVEL": 80, "SLOT1_AGE": 1, "SLOT1_OBJECT_ID": 7 + (addr - 0x180),
+        "SLOT1_REL_POS_X": 8.0, "SLOT1_REL_POS_Y": 2.0, "SLOT1_REL_VEL_X": 0.5,
+        "SLOT1_REL_VEL_Y": 0.0, "SLOT1_REL_ACCEL_X": 0.0,
+      })
+      frames.append((msg[0], msg[1], 1))
+
+    rd = ri.update([(1_000_000_000, frames)])
+    self.assertIsNotNone(rd)
+    by_source = {}
+    for pt in rd.points:
+      by_source.setdefault(str(pt.radarSource), []).append(pt)
+    self.assertIn("frontRadar", by_source)
+    self.assertIn("corner180", by_source)
+    self.assertEqual(len(by_source["frontRadar"]), 32)
+    self.assertEqual(len(by_source["corner180"]), 5)
+    self.assertAlmostEqual(by_source["frontRadar"][0].dRel, 20.0, places=3)
+    self.assertAlmostEqual(by_source["frontRadar"][1].dRel, 21.0, places=3)
+    self.assertAlmostEqual(by_source["corner180"][0].dRel, 8.0, places=3)
+    self.assertAlmostEqual(by_source["corner180"][0].yRel, 2.0, places=3)
+    self.assertEqual(len(rd.displayPoints), len(rd.points))

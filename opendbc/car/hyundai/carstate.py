@@ -16,6 +16,10 @@ from opendbc.sunnypilot.car.hyundai.values import HyundaiFlagsSP
 
 ButtonType = structs.CarState.ButtonEvent.Type
 
+CARROT_CANFD_DBC = "hyundai_canfd_generated_carrot"
+CARROT_PT_KEY = "carrot_pt"
+CARROT_CAM_KEY = "carrot_cam"
+
 PREV_BUTTON_SAMPLES = 8
 CLUSTER_SAMPLE_RATE = 20  # frames
 STANDSTILL_THRESHOLD = 12 * 0.03125
@@ -70,6 +74,66 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.cluster_speed_counter = CLUSTER_SAMPLE_RATE
 
     self.params = CarControllerParams(CP)
+
+    # Camera-SCC / ADAS-harness templates (Carrot DBC fields)
+    self.mdps = None
+    self.tcs = None
+    self.lfa = None
+    self.lfa_alt = None
+    self.scc_control = None
+    self.lfahda_cluster = None
+    self.adrv_0x161 = None
+    self.adrv_0x1ea = None
+    self.adrv_0x200 = None
+    self.adrv_0x160 = None
+    self.steer_touch_2af = None
+    self.cam_0x2a4 = None
+    self.cam_0x362 = None
+    self.cruise_buttons_msg = None
+    self.MainMode_ACC = False
+    self.ACCMode = 0
+    self.LFA_ICON = 0
+
+  def _update_camera_scc_templates(self, can_parsers) -> None:
+    carrot_pt = can_parsers.get(CARROT_PT_KEY)
+    carrot_cam = can_parsers.get(CARROT_CAM_KEY)
+    if carrot_pt is not None:
+      if 0xEA in carrot_pt.seen_addresses:
+        self.mdps = copy.copy(carrot_pt.vl["MDPS"])
+      if 0x175 in carrot_pt.seen_addresses:
+        self.tcs = copy.copy(carrot_pt.vl["TCS"])
+      if 0x1CF in carrot_pt.seen_addresses:
+        self.cruise_buttons_msg = copy.copy(carrot_pt.vl["CRUISE_BUTTONS"])
+      if 0x2AF in carrot_pt.seen_addresses:
+        self.steer_touch_2af = copy.copy(carrot_pt.vl["STEER_TOUCH_2AF"])
+    if carrot_cam is not None:
+      if 0x12A in carrot_cam.seen_addresses:
+        self.lfa = copy.copy(carrot_cam.vl["LFA"])
+      if 0x0CB in carrot_cam.seen_addresses:
+        self.lfa_alt = copy.copy(carrot_cam.vl["LFA_ALT"])
+      if 0x1A0 in carrot_cam.seen_addresses:
+        self.scc_control = copy.copy(carrot_cam.vl["SCC_CONTROL"])
+      if 0x1E0 in carrot_cam.seen_addresses:
+        self.lfahda_cluster = copy.copy(carrot_cam.vl["LFAHDA_CLUSTER"])
+      if 0x161 in carrot_cam.seen_addresses:
+        self.adrv_0x161 = copy.copy(carrot_cam.vl["ADRV_0x161"])
+      if 0x1EA in carrot_cam.seen_addresses:
+        self.adrv_0x1ea = copy.copy(carrot_cam.vl["ADRV_0x1ea"])
+      if 0x200 in carrot_cam.seen_addresses:
+        self.adrv_0x200 = copy.copy(carrot_cam.vl["ADRV_0x200"])
+      if 0x160 in carrot_cam.seen_addresses:
+        self.adrv_0x160 = copy.copy(carrot_cam.vl["ADRV_0x160"])
+      if 0x2A4 in carrot_cam.seen_addresses:
+        self.cam_0x2a4 = copy.copy(carrot_cam.vl["CAM_0x2a4"])
+      if 0x362 in carrot_cam.seen_addresses:
+        self.cam_0x362 = copy.copy(carrot_cam.vl["CAM_0x362"])
+
+    if self.scc_control is not None:
+      self.MainMode_ACC = self.scc_control.get("MainMode_ACC", 0) == 1
+      self.ACCMode = self.scc_control.get("ACCMode", 0)
+      self.cruise_info = copy.copy(self.scc_control)
+    if self.lfahda_cluster is not None:
+      self.LFA_ICON = self.lfahda_cluster.get("HDA_LFA_SymSta", 0)
 
   def recent_button_interaction(self) -> bool:
     # On some newer model years, the CANCEL button acts as a pause/resume button based on the PCM state
@@ -220,6 +284,11 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     cp = can_parsers[Bus.pt]
     cp_cam = can_parsers[Bus.cam]
 
+    camera_scc_adas = bool((self.CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and
+                           (self.CP.flags & HyundaiFlags.CANFD_CAMERA_SCC))
+    if camera_scc_adas:
+      self._update_camera_scc_templates(can_parsers)
+
     ret = structs.CarState()
     ret_sp = structs.CarStateSP()
 
@@ -296,7 +365,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.buttons_counter = cp.vl[self.cruise_btns_msg_canfd]["COUNTER"]
     ret.accFaulted = cp.vl["TCS"]["ACCEnable"] != 0  # 0 ACC CONTROL ENABLED, 1-3 ACC CONTROL DISABLED
 
-    if self.CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG:
+    if self.CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG and not camera_scc_adas:
       self.lfa_block_msg = copy.copy(cp_cam.vl["CAM_0x362"] if self.CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG_ALT
                                           else cp_cam.vl["CAM_0x2a4"])
 
@@ -323,10 +392,26 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         # this message is 50Hz but the ECU frequently stops transmitting for ~0.5s
         ("CRUISE_BUTTONS", 1)
       ]
-    return {
-      Bus.pt: CANParser(DBC[CP.carFingerprint][Bus.pt], msgs, CanBus(CP).ECAN),
-      Bus.cam: CANParser(DBC[CP.carFingerprint][Bus.pt], [], CanBus(CP).CAM),
+    CAN = CanBus(CP)
+    parsers = {
+      Bus.pt: CANParser(DBC[CP.carFingerprint][Bus.pt], msgs, CAN.ECAN),
+      Bus.cam: CANParser(DBC[CP.carFingerprint][Bus.pt], [], CAN.CAM),
     }
+
+    if (CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and (CP.flags & HyundaiFlags.CANFD_CAMERA_SCC):
+      # Companion Carrot DBC parsers provide the camera-SCC / ADAS-harness templates
+      # (RPM/counter/checksum fields use the Carrot names expected by the controller).
+      pt_msgs = [
+        ("MDPS", 100), ("TCS", 50), ("CRUISE_BUTTONS", 50), ("CRUISE_BUTTONS_ALT", 50),
+      ]
+      cam_msgs = [
+        ("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20),
+        ("ADRV_0x1ea", 20), ("ADRV_0x200", 20), ("ADRV_0x160", 50),
+        ("ADRV_0x345", 5), ("ADRV_0x1da", 1),
+      ]
+      parsers[CARROT_PT_KEY] = CANParser(CARROT_CANFD_DBC, pt_msgs, CAN.ECAN)
+      parsers[CARROT_CAM_KEY] = CANParser(CARROT_CANFD_DBC, cam_msgs, CAN.CAM)
+    return parsers
 
   def get_can_parsers(self, CP, CP_SP):
     if CP.flags & HyundaiFlags.CANFD:

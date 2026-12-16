@@ -10,7 +10,7 @@ class CANPacker:
     self.dbc = DBC(dbc_name)
     self.counters: dict[int, int] = {}
 
-  def pack(self, address: int, values: Mapping[str, float]) -> bytearray:
+  def pack(self, address: int, values: Mapping[str, float], rx_counter: int | None = None) -> bytearray:
     msg = self.dbc.addr_to_msg.get(address)
     if msg is None:
       carlog.error(f"msg not found for {address=}")
@@ -33,7 +33,11 @@ class CANPacker:
     if counter_set:
       self.counters[address] = sum(s.get_raw_value(dat) << s.counter_shift for s in counter_sigs)
     elif counter_sigs:
-      counter = self.counters.get(address, 0)
+      if address not in self.counters:
+        # Seed from the received frame so the first transmission is rx + 1, matching Carrot's camera-SCC TX pacing.
+        seed = 0 if rx_counter is None else (int(rx_counter) + 1) % (counter_sigs[0].max_counter + 1)
+        self.counters[address] = seed
+      counter = self.counters[address]
       for sig in counter_sigs:
         set_value(dat, sig, counter >> sig.counter_shift)
       self.counters[address] = (counter + 1) % (counter_sigs[0].max_counter + 1)
@@ -43,7 +47,7 @@ class CANPacker:
         set_value(dat, sig, checksum)
     return dat
 
-  def make_can_msg(self, name_or_addr, bus: int, values: Mapping[str, float]):
+  def make_can_msg(self, name_or_addr, bus: int, values: Mapping[str, float], rx_counter: int | None = None):
     if isinstance(name_or_addr, int):
       addr = name_or_addr
     else:
@@ -52,7 +56,7 @@ class CANPacker:
         carlog.error(f"msg not found for {name_or_addr=}")
         return 0, b'', bus
       addr = msg.address
-    dat = self.pack(addr, values)
+    dat = self.pack(addr, values, rx_counter=rx_counter)
     if len(dat) == 0:
       return 0, b'', bus
     return addr, bytes(dat), bus

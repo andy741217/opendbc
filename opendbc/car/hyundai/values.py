@@ -68,6 +68,26 @@ class HyundaiSafetyFlags(IntFlag):
   CANFD_LKA_STEER_MSG_ALT = 128
   FCEV_GAS = 256
   ALT_LIMITS_2 = 512
+  CANFD_CLUSTER_DIRECT_TX = 2048
+  CANFD_BLINKER_KICK = 32768
+
+
+class HyundaiExtFlags(IntFlag):
+  NAVI_CLUSTER = 2 ** 2
+  HAS_LFAHDA = 2 ** 4
+  CANFD_GEARS_NONE = 2 ** 6
+  RADAR_GROUP1 = 2 ** 7
+  CANFD_GEARS_69 = 2 ** 10
+  RADAR_GROUP3 = 2 ** 11
+  CORNER_RADAR_OBJECTS_235 = 2 ** 12
+  CORNER_RADAR_OBJECTS_180 = 2 ** 13
+  CORNER_RADAR_OBJECTS_430 = 2 ** 14
+  RADAR_GROUP4 = 2 ** 15
+  EV_MODE_STATUS_230 = 2 ** 16
+  BOSCH_RADAR = 2 ** 17
+  BOSCH_RADAR_BUS1 = 2 ** 18
+  CANFD_INDICATOR_HOLD = 2 ** 19
+  CANFD_ALT_BLINKER_STALKS = 2 ** 20
 
 
 # Hyundai/Kia/Genesis SCC (Smart Cruise Control) and steering architecture:
