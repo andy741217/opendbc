@@ -72,6 +72,17 @@ class HyundaiSafetyFlags(IntFlag):
   CANFD_BLINKER_KICK = 32768
 
 
+# Hardcoded Kia EV6 ADAS-harness configuration matching rlog
+# 00000108--2aee890a5b--46. These values are applied directly for CAR.KIA_EV6 so
+# no on-device Params setup is required after flashing.
+EV6_ADAS_CAMERA_SCC = 1
+EV6_ADAS_CANFD_HDA2 = True
+EV6_ADAS_RADAR_TRACKS = 1
+EV6_ADAS_CORNER_RADAR = 2
+EV6_ADAS_CLUSTER_DIRECT_TX = True
+EV6_ADAS_BLINKER_KICK = True
+
+
 class HyundaiExtFlags(IntFlag):
   NAVI_CLUSTER = 2 ** 2
   HAS_LFAHDA = 2 ** 4

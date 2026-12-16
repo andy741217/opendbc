@@ -5,7 +5,7 @@ from opendbc.car.lateral import apply_driver_steer_torque_limits, common_fault_a
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai import hyundaicanfd, hyundaican
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR
+from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR, EV6_ADAS_CORNER_RADAR
 from opendbc.car.interfaces import CarControllerBase
 
 from opendbc.sunnypilot.car.hyundai.ccnc import CcncCarController
@@ -78,7 +78,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.packer_carrot = CANPacker("hyundai_canfd_generated_carrot")
     self.is_camera_scc_adas = bool((CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and (CP.flags & HyundaiFlags.CANFD_CAMERA_SCC))
-    self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
+    self.enable_corner_radar = (EV6_ADAS_CORNER_RADAR if CP.carFingerprint == CAR.KIA_EV6
+                                else _read_int_param("EnableCornerRadar", 0))
     self.angle_limit_counter = 0
 
     self.accel_last = 0
@@ -96,7 +97,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       LongitudinalController.update_longitudinal(self, CC, CS)
 
     if self.frame % 50 == 0:
-      self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
+      self.enable_corner_radar = (EV6_ADAS_CORNER_RADAR if self.CP.carFingerprint == CAR.KIA_EV6
+                                  else _read_int_param("EnableCornerRadar", 0))
 
     actuators = CC.actuators
     hud_control = CC.hudControl

@@ -4,7 +4,9 @@ from opendbc.can import CANParser
 from opendbc.car import Bus, structs
 from opendbc.car.interfaces import RadarInterfaceBase
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import DBC, HyundaiFlags, HyundaiExtFlags
+from opendbc.car.hyundai.values import (
+  DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR,
+)
 
 from opendbc.sunnypilot.car.hyundai.radar_interface_ext import RadarInterfaceExt
 
@@ -222,9 +224,13 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
       self.radar_msg_count = RADAR_MSG_COUNT2
     self.radar_required_msg_count = self.radar_msg_count
 
-    self.radar_track_mode = _read_int_param("EnableRadarTracks", 0)
+    if CP.carFingerprint == CAR.KIA_EV6:
+      self.radar_track_mode = EV6_ADAS_RADAR_TRACKS
+      self.enable_corner_radar = EV6_ADAS_CORNER_RADAR
+    else:
+      self.radar_track_mode = _read_int_param("EnableRadarTracks", 0)
+      self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
     self.radar_tracks = self.radar_track_mode >= 1
-    self.enable_corner_radar = _read_int_param("EnableCornerRadar", 0)
     self.corner_object_tracks = bool(CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_235.value) and self.enable_corner_radar > 0
     self.corner_object_180_tracks = bool(CP.extFlags & HyundaiExtFlags.CORNER_RADAR_OBJECTS_180.value) and self.enable_corner_radar > 0
 

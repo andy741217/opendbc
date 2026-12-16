@@ -80,14 +80,12 @@ class TestEV6ADASHarness(unittest.TestCase):
     CAN = CanBus(cp)
     self.assertEqual((CAN.ECAN, CAN.ACAN, CAN.CAM), (0, 1, 2))
 
-  def test_auto_detects_harness_when_params_unset(self):
+  def test_harness_hardcoded_when_params_unset(self):
     interface.Params = lambda: FakeParams({})
     cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], False, False, False)
     self.assertEqual(cp.flags, 134227977)
     self.assertEqual(cp.extFlags, 532612)
-    self.assertEqual(cp.safetyConfigs[-1].safetyParam,
-                     int(HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.LONG | HyundaiSafetyFlags.CAMERA_SCC |
-                         HyundaiSafetyFlags.CANFD_LKA_STEER_MSG))
+    self.assertEqual(cp.safetyConfigs[-1].safetyParam, 34845)
     self.assertTrue(cp.openpilotLongitudinalControl)
 
   def test_can_parser_set_on_adas_harness(self):
@@ -118,6 +116,14 @@ class TestEV6ADASRadar(unittest.TestCase):
   def tearDown(self):
     interface.Params = self._orig_interface_params
     hri.Params = self._orig_radar_params
+
+  def test_radar_uses_hardcoded_ev6_settings_with_empty_params(self):
+    hri.Params = lambda: FakeParams({})
+    ri = hri.RadarInterface(self.CP, self.CP_SP)
+    self.assertEqual(ri.radar_track_mode, 1)
+    self.assertEqual(ri.enable_corner_radar, 2)
+    self.assertTrue(ri.radar_tracks)
+    self.assertTrue(ri.corner_object_180_tracks)
 
   def test_radar_parsers_selected_from_ext_flags(self):
     ri = hri.RadarInterface(self.CP, self.CP_SP)

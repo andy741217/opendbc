@@ -1,6 +1,10 @@
 from opendbc.car import Bus, get_safety_config, structs, uds
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, HyundaiExtFlags, CAR, DBC, HyundaiSafetyFlags
+from opendbc.car.hyundai.values import (
+  HyundaiFlags, HyundaiExtFlags, CAR, DBC, HyundaiSafetyFlags,
+  EV6_ADAS_CAMERA_SCC, EV6_ADAS_CANFD_HDA2, EV6_ADAS_RADAR_TRACKS,
+  EV6_ADAS_CLUSTER_DIRECT_TX, EV6_ADAS_BLINKER_KICK,
+)
 from opendbc.car.hyundai.radar_interface import RADAR_START_ADDR
 from opendbc.car.interfaces import CarInterfaceBase
 from opendbc.car.disable_ecu import disable_ecu
@@ -72,11 +76,19 @@ class CarInterface(CarInterfaceBase):
       except Exception:
         return default
 
-    camera_scc = _param_int("HyundaiCameraSCC")
-    hda2_param = _param_int("CanfdHDA2") > 0
-    enable_radar_tracks = _param_int("EnableRadarTracks")
-    cluster_direct_tx = _param_bool("HyundaiCanfdClusterDirectTx")
-    blinker_kick = _param_bool("CanfdBlinkerKick")
+    if candidate == CAR.KIA_EV6:
+      # EV6 ADAS harness settings are hardcoded from the reference rlog.
+      camera_scc = EV6_ADAS_CAMERA_SCC
+      hda2_param = EV6_ADAS_CANFD_HDA2
+      enable_radar_tracks = EV6_ADAS_RADAR_TRACKS
+      cluster_direct_tx = EV6_ADAS_CLUSTER_DIRECT_TX
+      blinker_kick = EV6_ADAS_BLINKER_KICK
+    else:
+      camera_scc = _param_int("HyundaiCameraSCC")
+      hda2_param = _param_int("CanfdHDA2") > 0
+      enable_radar_tracks = _param_int("EnableRadarTracks")
+      cluster_direct_tx = _param_bool("HyundaiCanfdClusterDirectTx")
+      blinker_kick = _param_bool("CanfdBlinkerKick")
 
     if ret.flags & HyundaiFlags.CANFD:
       # Shared configuration for CAN-FD cars
