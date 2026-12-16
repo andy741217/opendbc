@@ -1,5 +1,6 @@
 import copy
 import math
+import time
 import numpy as np
 from opendbc.car import CanBusBase
 from opendbc.car.crc import CRC16_XMODEM
@@ -431,6 +432,28 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   return msg, values["aReqValue"]
 
 
+def fill_ev6_cluster_corner_targets(values, points):
+  nearest = {}
+  for point in points:
+    if (not point.measured or point.trackId < 1000
+        or str(point.radarSource) not in ("corner180", "corner235", "corner430")):
+      continue
+    x, y = float(point.dRel), float(point.yRel)
+    if not math.isfinite(x) or not math.isfinite(y) or not 1.4 <= abs(y) <= 6.3:
+      continue
+    if not 0.2 < abs(x) <= (60.0 if x > 0 else 25.5):
+      continue
+    slot = ("L" if y > 0 else "R") + ("F" if x > 0 else "R")
+    if slot not in nearest or abs(x) < nearest[slot][0]:
+      nearest[slot] = (abs(x), abs(y))
+
+  for slot, (distance, lateral) in nearest.items():
+    signal = f"{slot}_DETECT"
+    if signal not in values or values[signal] or values.get(f"{signal}_DISTANCE", 0):
+      continue
+    values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
+
+
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
                                stopping, now_nanos=None):
   ret = []
@@ -477,6 +500,10 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       mag = min(abs(curvature), 15)
       values["LANELINE_CURVATURE"] = (mag + (-1 if curvature < 0 else 0)) if CC.latActive else 0
       values["LANELINE_CURVATURE_DIRECTION"] = 1 if curvature < 0 and CC.latActive else 0
+      if CP.carFingerprint == "KIA_EV6" and enable_corner_radar > 0 and CS.out.canValid:
+        stamp, points = getattr(CS, "ev6_cluster_radar_snapshot", (0.0, ()))
+        if 0.0 <= time.monotonic() - stamp <= 0.25:
+          fill_ev6_cluster_corner_targets(values, points)
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
   if enable_corner_radar > 0 and HDA_CntrlModSta == 0:
