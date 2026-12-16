@@ -60,11 +60,23 @@ class CarInterface(CarInterfaceBase):
   def _get_params(ret: structs.CarParams, candidate, fingerprint, car_fw, alpha_long, is_release, docs) -> structs.CarParams:
     ret.brand = "hyundai"
     params = _get_params_obj()
-    camera_scc = int(params.get_int("HyundaiCameraSCC"))
-    hda2_param = int(params.get_int("CanfdHDA2")) > 0
-    enable_radar_tracks = int(params.get_int("EnableRadarTracks"))
-    cluster_direct_tx = bool(params.get_bool("HyundaiCanfdClusterDirectTx"))
-    blinker_kick = bool(params.get_bool("CanfdBlinkerKick"))
+    def _param_int(key: str, default: int = 0) -> int:
+      try:
+        return int(params.get_int(key))
+      except Exception:
+        return default
+
+    def _param_bool(key: str, default: bool = False) -> bool:
+      try:
+        return bool(params.get_bool(key))
+      except Exception:
+        return default
+
+    camera_scc = _param_int("HyundaiCameraSCC")
+    hda2_param = _param_int("CanfdHDA2") > 0
+    enable_radar_tracks = _param_int("EnableRadarTracks")
+    cluster_direct_tx = _param_bool("HyundaiCanfdClusterDirectTx")
+    blinker_kick = _param_bool("CanfdBlinkerKick")
 
     if ret.flags & HyundaiFlags.CANFD:
       # Shared configuration for CAN-FD cars
