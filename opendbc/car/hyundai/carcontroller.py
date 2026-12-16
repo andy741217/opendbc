@@ -224,8 +224,10 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     can_sends = []
     lat_active = bool(CC.latActive and getattr(CS, "lfa", None) is not None)
 
+    steer_req = bool(lat_active and apply_steer_req)
+
     can_sends.extend(hyundaicanfd.create_steering_messages_camera_scc(
-      self.frame, self.packer_carrot, self.CP, self.CAN, CC, lat_active, apply_torque, CS,
+      self.frame, self.packer_carrot, self.CP, self.CAN, CC, steer_req, apply_torque, CS,
       0.0, 0.0, bool(self.CP.flags & HyundaiFlags.ANGLE_CONTROL) if hasattr(HyundaiFlags, "ANGLE_CONTROL") else False))
 
     if self.frame % 5 == 0:
