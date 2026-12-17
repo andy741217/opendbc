@@ -151,7 +151,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     # *** CAN/CAN FD specific ***
     if self.CP.flags & HyundaiFlags.CANFD:
       can_sends.extend(self.create_canfd_msgs(apply_steer_req, apply_torque, set_speed_in_units, accel,
-                                              stopping, hud_control, CS, CC))
+                                              stopping, hud_control, CS, CC, now_nanos))
       can_sends.extend(CcncCarController.update_ccnc(self, CS, CC))
     else:
       # Hold torque with induced temporary fault when cutting the actuation bit
@@ -220,7 +220,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     return can_sends
 
-  def create_canfd_camera_scc_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
+  def create_canfd_camera_scc_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC, now_nanos=None):
     can_sends = []
     lat_active = bool(CC.latActive and getattr(CS, "lfa", None) is not None)
 
@@ -245,13 +245,13 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
       can_sends.extend(hyundaicanfd.create_camera_scc_messages(
         self.CP, self.packer_carrot, self.CAN, self.frame, CC, CS, hud_control,
-        self.enable_corner_radar, stopping))
+        self.enable_corner_radar, stopping, now_nanos))
 
     return can_sends
 
-  def create_canfd_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
+  def create_canfd_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC, now_nanos=None):
     if self.is_camera_scc_adas:
-      return self.create_canfd_camera_scc_msgs(apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC)
+      return self.create_canfd_camera_scc_msgs(apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC, now_nanos)
 
     can_sends = []
 

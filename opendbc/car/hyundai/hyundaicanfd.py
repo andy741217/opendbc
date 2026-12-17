@@ -454,6 +454,42 @@ def fill_ev6_cluster_corner_targets(values, points):
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
 
 
+def _apply_ev6_lane_change_animation(values, CS, lat_active, model, now_nanos):
+  if (not lat_active or not CS.out.canValid or CS.out.steeringPressed
+      or getattr(CS.out, "cruiseCancelState", False) or CS.out.stockAeb or CS.out.stockFcw
+      or model is None or now_nanos is None or not model.timestampEof
+      or not 0 <= now_nanos - model.timestampEof <= 250_000_000):
+    return
+
+  if values.get("HDA_MODE2") not in (0, 1, 2) or values.get("AUTOLANECHANGE_MSG", 0) or values.get("LANE_CHANGING", 0):
+    return
+
+  meta = model.meta
+  if str(meta.laneChangeState) not in ("laneChangeStarting", "laneChangeFinishing"):
+    return
+  direction = str(meta.laneChangeDirection)
+  if direction == "left" and not CS.out.leftBlindspot:
+    values["LANE_CHANGING"] = 3
+  elif direction == "right" and not CS.out.rightBlindspot:
+    values["LANE_CHANGING"] = 4
+  else:
+    return
+
+  if values.get("LANELINE_LEFT_POSITION") != 15 or values.get("LANELINE_RIGHT_POSITION") != 15:
+    return
+  lines, probs = getattr(model, "laneLines", ()), getattr(model, "laneLineProbs", ())
+  if len(lines) < 3 or len(probs) < 3 or not (probs[1] >= 0.5 and probs[2] >= 0.5):
+    return
+  if not len(lines[1].y) or not len(lines[2].y):
+    return
+  left, right = float(lines[1].y[0]), float(lines[2].y[0])
+  width = right - left
+  if not (math.isfinite(left) and math.isfinite(right) and 2.4 <= width <= 5.0 and max(abs(left), abs(right)) <= 5.0):
+    return
+  left_position = round(30 * max(0.0, min(1.0, -left / width)))
+  values["LANELINE_LEFT_POSITION"], values["LANELINE_RIGHT_POSITION"] = left_position, 30 - left_position
+
+
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
                                stopping, now_nanos=None):
   ret = []
@@ -500,6 +536,8 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       mag = min(abs(curvature), 15)
       values["LANELINE_CURVATURE"] = (mag + (-1 if curvature < 0 else 0)) if CC.latActive else 0
       values["LANELINE_CURVATURE_DIRECTION"] = 1 if curvature < 0 and CC.latActive else 0
+      if CP.carFingerprint == "KIA_EV6":
+        _apply_ev6_lane_change_animation(values, CS, bool(CC.latActive), getattr(CS, "modelV2", None), now_nanos)
       if CP.carFingerprint == "KIA_EV6" and enable_corner_radar > 0 and CS.out.canValid:
         stamp, points = getattr(CS, "ev6_cluster_radar_snapshot", (0.0, ()))
         if 0.0 <= time.monotonic() - stamp <= 0.25:
