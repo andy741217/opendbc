@@ -57,6 +57,13 @@ class CarControllerParams:
     # Default for most HKG
     else:
       self.STEER_MAX = 384
+    # Keep the hard limit separate from the controller's target.
+    self.STEER_TARGET_MAX = self.STEER_MAX
+    if CP.flags & HyundaiFlags.CANFD:
+      # Taper from 384 to 330 over 7-11 m/s (25.2-39.6 km/h).
+      if 7. < v_ego < 11.:
+        fraction = (v_ego - 7.) / (11. - 7.)
+        self.STEER_TARGET_MAX = int(384 - (384 - 330) * fraction)
 
 
 class HyundaiSafetyFlags(IntFlag):
