@@ -7,7 +7,7 @@ from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.radar_interface import RADAR_START_ADDR
 from opendbc.car.hyundai.values import CAR, DATE_FW_ECUS, \
-                                         CANFD_FUZZY_WHITELIST, \
+                                         CANFD_FUZZY_WHITELIST, CarControllerParams, \
                                          PLATFORM_CODE_ECUS, HYUNDAI_VERSION_REQUEST_LONG, \
                                          HyundaiFlags, get_platform_codes, HyundaiSafetyFlags, \
                                          NON_SCC_CAR, match_fw_to_car_fuzzy
@@ -71,6 +71,22 @@ class TestHyundaiFingerprint(unittest.TestCase):
         fingerprint[1][RADAR_START_ADDR] = 8
       CP = CarInterface.get_params(CAR.HYUNDAI_SONATA, fingerprint, [], False, False, False)
       assert CP.radarUnavailable != radar
+
+  def test_canfd_low_speed_torque_params(self):
+    fingerprint = gen_empty_fingerprint()
+    CP = CarInterface.get_params(CAR.KIA_EV6, fingerprint, [], False, False, False)
+
+    low = CarControllerParams(CP, 5.)
+    assert (low.STEER_MAX, low.STEER_DELTA_UP, low.STEER_DELTA_DOWN) == (384, 10, 10)
+    assert (low.STEER_DRIVER_ALLOWANCE, low.STEER_THRESHOLD) == (350, 350)
+
+    high = CarControllerParams(CP, 15.)
+    assert (high.STEER_MAX, high.STEER_DELTA_UP, high.STEER_DELTA_DOWN) == (330, 2, 3)
+    assert (high.STEER_DRIVER_ALLOWANCE, high.STEER_THRESHOLD) == (350, 350)
+
+    # boundary and default are high-speed
+    assert CarControllerParams(CP, 11.).STEER_MAX == 330
+    assert CarControllerParams(CP).STEER_MAX == 330
 
   def test_alternate_limits(self):
     # Alternate lateral control limits, for high torque cars, verify Panda safety mode flag is set

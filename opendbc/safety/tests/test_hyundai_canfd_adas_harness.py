@@ -34,8 +34,20 @@ class TestHyundaiCanfdADASHarness(common.SafetyTestBase):
   def test_steering_allowed_without_full_engagement_but_bounded(self):
     self.safety.set_controls_allowed(False)
     self.assertTrue(self._tx_packet("LFA", 0, {"StrTqReqVal": 120, "ActToiSta": 1}))
-    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": 271, "ActToiSta": 1}))
-    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": -271, "ActToiSta": 1}))
+    # low speed (no wheel speed yet): bound is the increased 384
+    self.assertTrue(self._tx_packet("LFA", 0, {"StrTqReqVal": 384, "ActToiSta": 1}))
+    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": 385, "ActToiSta": 1}))
+    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": -385, "ActToiSta": 1}))
+
+  def test_steering_bounded_at_high_speed(self):
+    self.safety.set_controls_allowed(False)
+    # 54 kph = 15 m/s: bound drops to 330
+    for _ in range(6):
+      self._rx(self.packer.make_can_msg_safety("WHEEL_SPEEDS", 0,
+                                              {f"WHL_Spd{pos}Val": 54 for pos in ("FL", "FR", "RL", "RR")}))
+    self.assertTrue(self._tx_packet("LFA", 0, {"StrTqReqVal": 330, "ActToiSta": 1}))
+    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": 331, "ActToiSta": 1}))
+    self.assertFalse(self._tx_packet("LFA", 0, {"StrTqReqVal": -331, "ActToiSta": 1}))
 
   def test_fwd_blocks_host_replacements(self):
     # camera bus (2) -> ECAN (0) alternatives owned by openpilot are blocked

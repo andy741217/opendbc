@@ -124,6 +124,9 @@ static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
     uint32_t rr = (GET_BYTES_LE(msg, 14, 2)) & 0x3FFFU;
     safety.vehicle_moving = (fl > HYUNDAI_STANDSTILL_THRSLD) || (fr > HYUNDAI_STANDSTILL_THRSLD) ||
                      (rl > HYUNDAI_STANDSTILL_THRSLD) || (rr > HYUNDAI_STANDSTILL_THRSLD);
+    // wheel speeds are 0.03125 kph per count; track speed for the low-speed torque limits
+    const float wheel_speed_avg_kph = (float)(fl + fr + rl + rr) * 0.03125f / 4.0f;
+    UPDATE_VEHICLE_SPEED(wheel_speed_avg_kph * KPH_TO_MS);
   }
 
   // cruise state
@@ -139,12 +142,15 @@ static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
 }
 
 static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
+  // Increased low-speed torque, mirroring commaai/openpilot 9ee8015 and the
+  // control-layer CarControllerParams: below 11 m/s allow 384 with faster ramps.
+  const bool low_speed = vehicle_speed_ms(safety.vehicle_speed.values[0]) < 11.0f;
   const TorqueSteeringLimits HYUNDAI_CANFD_STEERING_LIMITS = {
-    .max_torque = 270,
+    .max_torque = low_speed ? 384 : 330,
     .max_rt_delta = 112,
-    .max_rate_up = 2,
-    .max_rate_down = 3,
-    .driver_torque_allowance = 250,
+    .max_rate_up = low_speed ? 10 : 2,
+    .max_rate_down = low_speed ? 10 : 3,
+    .driver_torque_allowance = 350,
     .driver_torque_multiplier = 2,
     .type = TorqueDriverLimited,
 

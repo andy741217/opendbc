@@ -31,13 +31,15 @@ class TestHyundaiCanfdBase(hyundai_common.HyundaiButtonBase, common.CarSafetyTes
   STANDSTILL_THRESHOLD = 12  # 0.375 kph
   FWD_BLACKLISTED_ADDRS = {2: [0x50, 0x2a4]}
 
-  MAX_RATE_UP = 2
-  MAX_RATE_DOWN = 3
-  MAX_TORQUE_LOOKUP = [0], [270]
+  # Low-speed (<11 m/s) limits; the common tests run at speed 0.
+  # High-speed limits (330, rate 2/3) are covered by test_high_speed_torque_limits.
+  MAX_RATE_UP = 10
+  MAX_RATE_DOWN = 10
+  MAX_TORQUE_LOOKUP = [0], [384]
 
   MAX_RT_DELTA = 112
 
-  DRIVER_TORQUE_ALLOWANCE = 250
+  DRIVER_TORQUE_ALLOWANCE = 350
   DRIVER_TORQUE_FACTOR = 2
 
   # Safety around steering req bit
@@ -62,6 +64,38 @@ class TestHyundaiCanfdBase(hyundai_common.HyundaiButtonBase, common.CarSafetyTes
   def _speed_msg(self, speed):
     values = {f"WHL_Spd{pos}Val": speed * 0.03125 for pos in ("FL", "FR", "RL", "RR")}
     return self.packer.make_can_msg_safety("WHEEL_SPEEDS", self.PT_BUS, values)
+
+  def _wheel_speed_msg_kph(self, speed_kph):
+    values = {f"WHL_Spd{pos}Val": speed_kph for pos in ("FL", "FR", "RL", "RR")}
+    return self.packer.make_can_msg_safety("WHEEL_SPEEDS", self.PT_BUS, values)
+
+  def test_low_speed_torque_limits(self):
+    # 5 m/s: max torque 384, rate up/down 10
+    self.safety.set_controls_allowed(True)
+    for _ in range(6):
+      self._rx(self._wheel_speed_msg_kph(18))
+    self._set_prev_torque(384)
+    self.assertTrue(self._tx(self._torque_cmd_msg(384)))
+    self._set_prev_torque(384)
+    self.assertFalse(self._tx(self._torque_cmd_msg(385)))
+    self._set_prev_torque(0)
+    self.assertTrue(self._tx(self._torque_cmd_msg(10)))
+    self._set_prev_torque(0)
+    self.assertFalse(self._tx(self._torque_cmd_msg(11)))
+
+  def test_high_speed_torque_limits(self):
+    # 15 m/s: max torque 330, rate up 2 / down 3
+    self.safety.set_controls_allowed(True)
+    for _ in range(6):
+      self._rx(self._wheel_speed_msg_kph(54))
+    self._set_prev_torque(330)
+    self.assertTrue(self._tx(self._torque_cmd_msg(330)))
+    self._set_prev_torque(330)
+    self.assertFalse(self._tx(self._torque_cmd_msg(331)))
+    self._set_prev_torque(0)
+    self.assertTrue(self._tx(self._torque_cmd_msg(2)))
+    self._set_prev_torque(0)
+    self.assertFalse(self._tx(self._torque_cmd_msg(3)))
 
   def _user_brake_msg(self, brake):
     values = {"DriverBraking": brake}
