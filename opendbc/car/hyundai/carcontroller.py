@@ -105,7 +105,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     # steering torque
     self.params = CarControllerParams(self.CP, CS.out.vEgoRaw)
-    new_torque = int(round(actuators.torque * self.params.STEER_MAX))
+    # Scale the request and feedback consistently. Keep STEER_MAX for the hard limit.
+    target_max = self.params.STEER_TARGET_MAX
+    new_torque = int(round(actuators.torque * target_max))
     apply_torque = apply_driver_steer_torque_limits(new_torque, self.apply_torque_last, CS.out.steeringTorque, self.params)
     apply_torque = int(np.clip(apply_torque, -self.params.STEER_MAX, self.params.STEER_MAX))
 
@@ -167,7 +169,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     can_sends.extend(IntelligentCruiseButtonManagementInterface.update_icbm(self, CS, CC_SP, self.packer, self.frame, self.last_button_frame, self.CAN))
 
     new_actuators = actuators.as_builder()
-    new_actuators.torque = apply_torque / self.params.STEER_MAX
+    new_actuators.torque = apply_torque / target_max
     new_actuators.torqueOutputCan = apply_torque
     new_actuators.accel = self.tuning.actual_accel
 
