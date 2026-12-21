@@ -7,7 +7,13 @@ from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.values import (
   DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR,
 )
-from opendbc.car.hyundai.rear_scan import RearScanTracker, TRACK_IDS as REAR_SCAN_TRACK_IDS
+try:
+  from opendbc.car.hyundai.rear_scan import RearScanTracker, TRACK_IDS as REAR_SCAN_TRACK_IDS
+except Exception:
+  # Rear scan is display/track only; a missing/broken module (e.g. partial
+  # submodule update) must not take down the whole radar interface.
+  RearScanTracker = None
+  REAR_SCAN_TRACK_IDS = {"L": 2000, "R": 2001}
 
 from opendbc.sunnypilot.car.hyundai.radar_interface_ext import RadarInterfaceExt
 
@@ -300,7 +306,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     # source: BCW-confirmed sector tracks, trackId 2000/2001. Source label
     # reuses corner430: adding a rearScan RadarSource enum aborted the
     # on-device capnp rebuild/manager startup, so no schema change.
-    self.rear_scan = RearScanTracker() if CP.carFingerprint == CAR.KIA_EV6 and self.enable_corner_radar > 0 else None
+    self.rear_scan = RearScanTracker() if RearScanTracker is not None and CP.carFingerprint == CAR.KIA_EV6 and self.enable_corner_radar > 0 else None
     self.rear_scan_t = 0
     if self.rear_scan is not None:
       for t_id in REAR_SCAN_TRACK_IDS.values():
@@ -501,29 +507,39 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
 
   def _update_rear_scan(self, can_strings):
     # Feed raw frames (scan bus 1, BCW bus 0) exactly as ev6_xy did.
+    # Display/track only: a rear-scan failure must never take down the
+    # radar interface (card crash surfaces as canError / Unknown Vehicle
+    # Variant), so any exception disables the rear scan and returns.
     if self.rear_scan is None or not can_strings:
       return
-    for t, frames in can_strings:
-      self.rear_scan_t = t
-      for frame in frames:
-        self.rear_scan.observe(t, frame.src, frame.address, frame.dat)
+    try:
+      for t, frames in can_strings:
+        self.rear_scan_t = t
+        for frame in frames:
+          if frame.address == 0x1BA or 0x270 <= frame.address <= 0x28F:
+            self.rear_scan.observe(t, frame.src, frame.address, frame.dat)
+    except Exception:
+      self.rear_scan = None
 
   def _apply_rear_scan_points(self):
     if self.rear_scan is None:
       return
-    for t_id in REAR_SCAN_TRACK_IDS.values():
-      self._clear_point(t_id)
-      self.pts[t_id].trackId = t_id
-      self.pts[t_id].radarSource = "corner430"
-    for t_id, d_rel, y_rel, v_rel in self.rear_scan.points(self.rear_scan_t):
-      pt = self.pts[t_id]
-      pt.measured = True
-      pt.dRel = d_rel
-      pt.yRel = y_rel
-      pt.vRel = v_rel
-      pt.vLead = v_rel + self.v_ego
-      pt.aRel = float("nan")
-      pt.yvRel = 0.0
+    try:
+      for t_id in REAR_SCAN_TRACK_IDS.values():
+        self._clear_point(t_id)
+        self.pts[t_id].trackId = t_id
+        self.pts[t_id].radarSource = "corner430"
+      for t_id, d_rel, y_rel, v_rel in self.rear_scan.points(self.rear_scan_t):
+        pt = self.pts[t_id]
+        pt.measured = True
+        pt.dRel = d_rel
+        pt.yRel = y_rel
+        pt.vRel = v_rel
+        pt.vLead = v_rel + self.v_ego
+        pt.aRel = float("nan")
+        pt.yvRel = 0.0
+    except Exception:
+      self.rear_scan = None
 
   def update(self, can_strings):
     if not self.canfd:
