@@ -183,16 +183,33 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
   def empty_values():
     return {f"{slot}_DETECT": 0 for slot in ("LF", "RF", "LR", "RR")}
 
-  def test_rear_scan_fills_lr_rr_only(self):
+  def test_rear_scan_fills_quadrant_by_sign(self):
+    # Rear points fill LR/RR; as the vehicle passes side-front the same
+    # rearScan point hands off to LF/RF instead of disappearing.
     values = self.empty_values()
     fill_ev6_cluster_corner_targets(values, [
       self.point("rearScan", -3.0, 3.6, 2000),
       self.point("rearScan", -5.0, -3.6, 2001),
-      self.point("rearScan", 4.0, 3.6, 2002),  # front: never LF/RF
+      self.point("rearScan", 4.0, -3.6, 2002),
     ])
     self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.6))
     self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (1, 5.0, 3.6))
-    self.assertEqual((values["LF_DETECT"], values["RF_DETECT"]), (0, 0))
+    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 4.0, 3.6))
+    self.assertEqual(values["LF_DETECT"], 0)
+
+  def test_rear_scan_front_corner_priority_and_cap(self):
+    # Corner object in LF wins over a rearScan front point; front distance
+    # beyond 15 m and near-origin points never fill.
+    values = self.empty_values()
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("corner180", 6.0, 3.0, 1500),
+      self.point("rearScan", 4.0, 3.6, 2000),
+    ])
+    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"]), (1, 6.0))
+    for bad in (self.point("rearScan", 15.1, 3.6), self.point("rearScan", 0.2, 3.6)):
+      values = self.empty_values()
+      fill_ev6_cluster_corner_targets(values, [bad])
+      self.assertEqual(values["LF_DETECT"], 0, bad)
 
   def test_rear_scan_priority_and_gates(self):
     # Camera value already in LR wins; corner object in RR wins over rear scan.

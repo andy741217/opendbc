@@ -457,8 +457,10 @@ def fill_ev6_cluster_corner_targets(values, points):
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
 
   # Rear corner-radar scan (0x270/0x288) candidates, already BCW-confirmed by
-  # the publisher. Lowest priority: only fill LR/RR slots still empty after the
-  # camera values and the corner-object pass above. Rear only, never LF/RF.
+  # the publisher. Lowest priority: only fill slots still empty after the
+  # camera values and the corner-object pass above. Quadrant by x/y sign so
+  # the icon hands off LR->LF (RR->RF) as the vehicle passes side-front;
+  # front distance is capped at 15 m, rear at the 25.5 m field limit.
   nearest = {}
   for point in points:
     if not point.measured or str(point.radarSource) != "rearScan":
@@ -466,9 +468,9 @@ def fill_ev6_cluster_corner_targets(values, points):
     x, y = float(point.dRel), float(point.yRel)
     if not math.isfinite(x) or not math.isfinite(y):
       continue
-    if not -25.5 <= x < -0.2 or not 1.4 <= abs(y) <= 6.3:
+    if not -25.5 <= x <= 15.0 or not 1.4 <= abs(y) <= 6.3 or abs(x) < 0.3:
       continue
-    slot = "LR" if y > 0 else "RR"
+    slot = ("L" if y > 0 else "R") + ("F" if x > 0 else "R")
     if slot not in nearest or abs(x) < nearest[slot][0]:
       nearest[slot] = (abs(x), abs(y))
 
