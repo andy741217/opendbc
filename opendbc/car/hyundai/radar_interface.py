@@ -7,6 +7,7 @@ from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.values import (
   DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR,
 )
+from opendbc.car.hyundai.rear_scan import RearScanTracker, TRACK_IDS as REAR_SCAN_TRACK_IDS
 
 from opendbc.sunnypilot.car.hyundai.radar_interface_ext import RadarInterfaceExt
 
@@ -200,6 +201,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     RadarInterfaceExt.__init__(self, CP, CP_SP)
     self.canfd = bool(CP.flags & HyundaiFlags.CANFD)
 
+    self.rear_scan = None
+    self.rear_scan_t = 0
     if not self.canfd:
       # Preserve sunnypilot's legacy / non-CANFD behavior.
       self.rcp = None if CP.radarUnavailable else get_radar_can_parser(CP)
@@ -291,6 +294,20 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         pt.trackId = t_id
         pt.measured = False
         pt.radarSource = "corner180"
+        self.pts[t_id] = pt
+
+    # EV6 rear corner-radar scan (0x270-277/0x288-28F) as a native radar
+    # source: BCW-confirmed sector tracks, trackId 2000/2001. Source label
+    # reuses corner430: adding a rearScan RadarSource enum aborted the
+    # on-device capnp rebuild/manager startup, so no schema change.
+    self.rear_scan = RearScanTracker() if CP.carFingerprint == CAR.KIA_EV6 and self.enable_corner_radar > 0 else None
+    self.rear_scan_t = 0
+    if self.rear_scan is not None:
+      for t_id in REAR_SCAN_TRACK_IDS.values():
+        pt = structs.RadarData.RadarPoint()
+        pt.trackId = t_id
+        pt.measured = False
+        pt.radarSource = "corner430"
         self.pts[t_id] = pt
 
   def _update(self, rcp, updated_messages):
@@ -482,11 +499,38 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
       point.aRel = a_rel
       point.yvRel = yv_rel
 
+  def _update_rear_scan(self, can_strings):
+    # Feed raw frames (scan bus 1, BCW bus 0) exactly as ev6_xy did.
+    if self.rear_scan is None or not can_strings:
+      return
+    for t, frames in can_strings:
+      self.rear_scan_t = t
+      for frame in frames:
+        self.rear_scan.observe(t, frame.src, frame.address, frame.dat)
+
+  def _apply_rear_scan_points(self):
+    if self.rear_scan is None:
+      return
+    for t_id in REAR_SCAN_TRACK_IDS.values():
+      self._clear_point(t_id)
+      self.pts[t_id].trackId = t_id
+      self.pts[t_id].radarSource = "corner430"
+    for t_id, d_rel, y_rel, v_rel in self.rear_scan.points(self.rear_scan_t):
+      pt = self.pts[t_id]
+      pt.measured = True
+      pt.dRel = d_rel
+      pt.yRel = y_rel
+      pt.vRel = v_rel
+      pt.vLead = v_rel + self.v_ego
+      pt.aRel = float("nan")
+      pt.yvRel = 0.0
+
   def update(self, can_strings):
     if not self.canfd:
       return super().update(can_strings)
 
     self.frame += 1
+    self._update_rear_scan(can_strings)
     if self.radar_off_can or (self.rcp_tracks is None and self.rcp_scc is None and
                               self.rcp_corner_objects is None and self.rcp_corner_objects_180 is None):
       return super().update(None)
@@ -554,6 +598,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     if self.rcp_corner_objects_180 is not None and not self.rcp_corner_objects_180.can_valid:
       can_error = True
     ret.errors.canError = can_error
+    # Rear scan is display/track only: it never sets canError.
+    self._apply_rear_scan_points()
     points = [point for point in self.pts.values() if point.measured]
     ret.points = points
     ret.displayPoints = points

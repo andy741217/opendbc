@@ -287,3 +287,90 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
     self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.6))
     self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 8.0, 3.6))
     self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (2, 9.0, 3.0))
+
+
+class TestRearScanParser(unittest.TestCase):
+  """Native rear-scan parser (radartrack): port of ev6_xy SectorTrack."""
+
+  def _scan_frame(self, side, group, returns):
+    # returns: {sector: raw}; flag=2, code=0 records at scan_v2 offsets
+    import struct
+    from opendbc.car.hyundai.rear_scan import OFFSETS
+    dat = bytearray(32)
+    for i, offset in enumerate(OFFSETS):
+      sector = group * 7 + i
+      raw = returns.get(sector, 0)
+      struct.pack_into("<HBB", dat, offset, raw, 0, 2 if raw else 0)
+    base = 0x270 if side == "L" else 0x288
+    return base + group, bytes(dat)
+
+  def _cycle(self, tracker, t, side, slot, raw=280):
+    for group in range(7):
+      addr, dat = self._scan_frame(side, group, {slot: raw, slot + 1: raw + 10})
+      tracker.observe(t, 1, addr, dat)
+
+  def _bcw(self, tracker, t, left=False, right=False):
+    dat = bytearray(24)
+    if left:
+      dat[3] |= 1 << 6
+    if right:
+      dat[4] |= 1
+    tracker.observe(t, 0, 0x1BA, bytes(dat))
+
+  def test_bcw_confirmed_track_point(self):
+    from opendbc.car.hyundai.rear_scan import RearScanTracker
+    tracker = RearScanTracker()
+    ms = 1_000_000
+    for i in range(6):
+      t = i * 50 * ms
+      self._bcw(tracker, t, right=True)
+      self._cycle(tracker, t, "R", 14 + i)
+    pts = tracker.points(250 * ms)
+    self.assertEqual(len(pts), 1)
+    track_id, x, y, vx = pts[0]
+    self.assertEqual(track_id, 2001)
+    self.assertLess(x, 0)          # still rear quadrant
+    self.assertLess(y, 0)          # right side
+    self.assertAlmostEqual(abs(y), 2.8, places=1)
+
+  def test_no_bcw_no_point(self):
+    from opendbc.car.hyundai.rear_scan import RearScanTracker
+    tracker = RearScanTracker()
+    ms = 1_000_000
+    for i in range(6):
+      self._cycle(tracker, i * 50 * ms, "L", 16 + i)
+    self.assertEqual(tracker.points(250 * ms), [])
+    self.assertEqual(tracker.snapshots(250 * ms)["L"]["state"], "dot")
+
+  def test_follow_after_bcw_release_and_expiry(self):
+    from opendbc.car.hyundai.rear_scan import RearScanTracker
+    tracker = RearScanTracker()
+    ms = 1_000_000
+    for i in range(6):
+      t = i * 50 * ms
+      self._bcw(tracker, t, left=True)
+      self._cycle(tracker, t, "L", 16 + i)
+    # BCW off, vehicle keeps passing: follow state, then expiry
+    for i in range(6, 12):
+      t = i * 50 * ms
+      self._bcw(tracker, t, left=False)
+      self._cycle(tracker, t, "L", 16 + i)
+    self.assertEqual(tracker.snapshots(550 * ms)["L"]["state"], "follow")
+    self.assertEqual(len(tracker.points(550 * ms)), 1)
+    self.assertEqual(tracker.points(550 * ms + 300 * ms), [])
+
+  def test_malformed_frames_never_raise(self):
+    from opendbc.car.hyundai.rear_scan import RearScanTracker
+    tracker = RearScanTracker()
+    for args in [(0, 1, 0x270, b""), (0, 1, 0x288, b"\x00" * 31), (0, 0, 0x1BA, b"\x00"),
+                 (0, 9, 0x270, b"\xff" * 32), (0, 1, 0x999, b"\xff" * 32)]:
+      tracker.observe(*args)
+    self.assertEqual(tracker.points(0), [])
+
+  def test_rear_scan_dbc_loads(self):
+    from opendbc.can.dbc import DBC
+    dbc = DBC("hyundai_canfd_rear_scan")
+    self.assertIn(0x270, dbc.msgs)
+    self.assertIn(0x28F, dbc.msgs)
+    self.assertIn(0x1BA, dbc.msgs)
+    self.assertEqual(dbc.msgs[0x270].size, 32)

@@ -1,0 +1,217 @@
+"""EV6 rear corner-radar scan (0x270-277 left / 0x288-28F right) tracker.
+
+Native opendbc port of the ev6_xy research tracker (carrotpilot
+openpilot/system/manager/ev6_research: rear_track.py SectorTrack +
+paired_returns, sector_geometry.py project_sector, handoff.py scan
+pooling + BCW observe, radar_interface.py scan_v2 decode). Logic is
+behavior-identical to the research version so the on-car validated
+display behavior does not change; only the transport changes (native
+radar points instead of a JSON payload from a research process).
+
+The scan messages are sector returns (7 records per message, 8 messages
+per side, 56 sectors), not an object list: no object ID, no velocity.
+One provisional candidate per side is seeded from paired flag=2 returns
+and only simultaneous BCW (0x1BA) can confirm it into a follow track.
+Points are display/track only; radard ignores dRel < 0 points, and the
+BCW nominal display point stays in the main repo, never here.
+"""
+import math
+import struct
+from collections import deque
+
+MS = 1_000_000
+TTL = 250 * MS
+BCW_TTL = 150 * MS
+# Adjacent returns can plateau near closest approach despite fresh 20 Hz scans.
+PROGRESS_TTL = 450 * MS
+FOLLOW_LIMIT = 1200 * MS
+
+BASES = (0x270, 0x288)
+SIDES = {base + i: side for base, side in zip(BASES, ("L", "R")) for i in range(8)}
+TRACK_IDS = {"L": 2000, "R": 2001}
+BCW_ADDR = 0x1BA
+
+# Same seven little-endian records as hyundai_canfd_rear_scan.dbc.
+# Byte 7 is not a sample.
+OFFSETS = (3, 8, 12, 16, 20, 24, 28)
+
+
+def scan_v2(data):
+  return [struct.unpack_from("<HBB", data, offset) for offset in OFFSETS]
+
+
+def paired_returns(samples, start_sector=14):
+  """One cycle of sectors start_sector.. . Keep both members of each plausible pair."""
+  valid = {j: v for j, (v, code, flag) in enumerate(samples, start_sector)
+           if 100 <= v <= 1000 and code != 13 and flag == 2}
+  return [(v, j) for j, v in valid.items()
+          if any(k in valid and abs(valid[k] - v) <= 75 for k in (j - 1, j + 1))]
+
+
+# V3 sector geometry (provisional, uncalibrated origin).
+SPLIT = 20
+PITCH_M = 0.5
+STEP_DEG = 2.5
+
+
+def project_sector(side, slot, raw):
+  """Estimated (forward, left) metres relative to the assumed scan origin.
+
+  Assume 20 longitudinal cells followed by 36 angular bins. Use the centre
+  of each bin. Absolute translation to a bumper or vehicle centre is unknown.
+  """
+  if side not in ("L", "R") or type(slot) is not int or not 0 <= slot < 56:
+    return None
+  if type(raw) is not int or not 0 < raw < 8000:
+    return None
+  distance = raw / 100
+  centre = slot + 0.5 - SPLIT
+  if slot < SPLIT:
+    x, y = centre * PITCH_M, distance
+  else:
+    angle = math.radians(centre * STEP_DEG)
+    x, y = distance * math.sin(angle), distance * math.cos(angle)
+  return x, y if side == "L" else -y
+
+
+class SectorTrack:
+  """One provisional return per side. Only simultaneous BCW can start a follow."""
+  def __init__(self):
+    self.run = deque(maxlen=3)
+    self.start = None
+    self.confirmed = None
+    self.progress = None
+
+  def clear(self):
+    self.run.clear()
+    self.start = self.confirmed = self.progress = None
+
+  def update(self, t, pairs, bcw):
+    if self.run:
+      last, distance, sector = self.run[-1]
+      dt = t - last
+      if dt <= 0:
+        return
+      if dt >= TTL or (len(self.run) < 3 and dt > 85 * MS):
+        self.clear()
+      elif dt < 20 * MS:
+        return
+      else:
+        # Prefer the nearest adjacent return inside the current continuity gate.
+        # A closer, unrelated sector cannot replace the track on one frame.
+        close = [(v, j) for v, j in pairs if -3 <= j - sector <= 7 and abs(v - distance) <= 100]
+        if not close:
+          return
+        raw, slot = min(close)
+    if not self.run:
+      seeds = [(v, j) for v, j in pairs if j <= 24 and v <= 630]
+      if not seeds:
+        return
+      raw, slot = min(seeds)
+      self.start = t
+    self.run.append((t, raw, slot))
+    if len(self.run) < 3 or t - self.start < 60 * MS:
+      return
+    if bcw is not None and 0 <= t - bcw < BCW_TTL:
+      self.confirmed = bcw
+      self.progress = t, raw, slot
+    elif self.progress is not None:
+      stamp, v, j = self.progress
+      if t - stamp >= PROGRESS_TTL or t - self.confirmed >= FOLLOW_LIMIT:
+        self.confirmed = self.progress = None
+      elif slot >= j + 2 or abs(raw - v) >= 25:
+        self.progress = t, raw, slot
+
+  def snapshot(self, now, bcw):
+    if len(self.run) < 3:
+      return None
+    t, sample_raw, slot = self.run[-1]
+    if t - self.start < 60 * MS or not 0 <= now - t < TTL:
+      return None
+    raw = sorted(v for _, v, _ in self.run)[1]
+    state = "dot"
+    if self.confirmed is not None and now - self.confirmed < FOLLOW_LIMIT and now - self.progress[0] < PROGRESS_TTL:
+      state = "bcw" if bcw is not None and 0 <= now - self.confirmed < BCW_TTL else "follow"
+    return dict(t=t, start=self.start, slot=slot, raw=raw, sample_raw=sample_raw, state=state,
+                bcw_t=self.confirmed if state == "bcw" else None)
+
+
+class RearScanTracker:
+  """Pool scan cycles + BCW and produce one confirmed point per side.
+
+  Feed raw CAN frames with observe(t_ns, src, address, dat); read
+  points(t_ns) for BCW-confirmed (bcw/follow) tracks as
+  (track_id, d_rel, y_rel, v_rel) in the scan-origin frame (main repo
+  applies cluster calibration/gates as before). Never raises on
+  malformed frames.
+  """
+
+  def __init__(self):
+    self.bcw = {}
+    self.groups = {s: {} for s in "LR"}
+    self.tracks = {s: SectorTrack() for s in "LR"}
+    self.last_t = None
+    self._xy = {}  # side -> (t, x, vx) for v_rel estimation
+
+  def clear(self):
+    self.__init__()
+
+  def observe(self, t, src, address, dat):
+    try:
+      if self.last_t is not None and t < self.last_t:
+        self.clear()
+      self.last_t = t
+      if src == 0 and address == BCW_ADDR and len(dat) == 24:
+        for side, flag in (("L", dat[3] >> 6), ("R", dat[4] & 3)):
+          if flag in (1, 2):
+            self.bcw[side] = t
+          else:
+            self.bcw.pop(side, None)
+      elif src == 1 and address in SIDES and len(dat) == 32:
+        side = SIDES[address]
+        group = address - (BASES[0] if side == "L" else BASES[1])
+        self._record_scan(t, side, group, scan_v2(dat))
+    except Exception:
+      # A malformed frame must never take down the radar interface.
+      pass
+
+  def _record_scan(self, t, side, group, scan):
+    # Pool complete cycles only (groups 0-6, sectors 0-48), as ev6_xy did.
+    if not 0 <= group <= 6:
+      return
+    groups = self.groups[side]
+    groups[group] = t, scan
+    if len(groups) == 7 and t - min(u for u, _ in groups.values()) <= 25 * MS:
+      samples = [sample for g in range(7) for sample in groups[g][1]]
+      groups.clear()
+      pairs = paired_returns(samples, 0)
+      self.tracks[side].update(t, pairs, self.bcw.get(side))
+
+  def bcw_sides(self, t):
+    return {side: stamp is not None and 0 <= t - stamp < BCW_TTL
+            for side, stamp in ((side, self.bcw.get(side)) for side in ("L", "R"))}
+
+  def snapshots(self, t):
+    """Raw per-side track snapshots (incl. dot state), for shadow/tests."""
+    return {side: track.snapshot(t, self.bcw.get(side)) for side, track in self.tracks.items()}
+
+  def points(self, t):
+    out = []
+    for side in ("L", "R"):
+      row = self.tracks[side].snapshot(t, self.bcw.get(side))
+      if row is None or row["state"] not in ("bcw", "follow"):
+        self._xy.pop(side, None)
+        continue
+      xy = project_sector(side, row["slot"], row["sample_raw"])
+      if xy is None:
+        continue
+      x, y = xy
+      # v_rel from XY progression (scan has no velocity field), smoothed.
+      vx = 0.0
+      prev = self._xy.get(side)
+      if prev is not None and 0 < t - prev[0] <= TTL:
+        inst = (x - prev[1]) * 1e9 / (t - prev[0])
+        vx = max(-15.0, min(15.0, 0.5 * prev[2] + 0.5 * inst))
+      self._xy[side] = (t, x, vx)
+      out.append((TRACK_IDS[side], x, y, vx))
+    return out
