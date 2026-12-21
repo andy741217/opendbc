@@ -336,7 +336,6 @@ struct RadarData @0x888ad6581cf0aacb {
       corner235 @2;
       corner180 @3;
       corner430 @4;
-      rearScan @5;  # synthesized from rear corner-radar scan sectors (display/track only)
     }
   }
 
