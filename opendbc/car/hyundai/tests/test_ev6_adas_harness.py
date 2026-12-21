@@ -2,7 +2,7 @@ import unittest
 
 from opendbc.car import gen_empty_fingerprint, structs
 from opendbc.car.hyundai import interface, radar_interface as hri
-from opendbc.car.hyundai.hyundaicanfd import CanBus
+from opendbc.car.hyundai.hyundaicanfd import CanBus, fill_ev6_cluster_corner_targets
 from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
 from opendbc.can import CANPacker
@@ -171,3 +171,53 @@ class TestEV6ADASRadar(unittest.TestCase):
     self.assertAlmostEqual(by_source["corner180"][0].dRel, 8.0, places=3)
     self.assertAlmostEqual(by_source["corner180"][0].yRel, 2.0, places=3)
     self.assertEqual(len(rd.displayPoints), len(rd.points))
+
+
+class TestFillEV6ClusterRearScan(unittest.TestCase):
+  @staticmethod
+  def point(source, x, y, track_id=2000, measured=True):
+    from types import SimpleNamespace
+    return SimpleNamespace(measured=measured, trackId=track_id, radarSource=source, dRel=x, yRel=y)
+
+  @staticmethod
+  def empty_values():
+    return {f"{slot}_DETECT": 0 for slot in ("LF", "RF", "LR", "RR")}
+
+  def test_rear_scan_fills_lr_rr_only(self):
+    values = self.empty_values()
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("rearScan", -3.0, 3.6, 2000),
+      self.point("rearScan", -5.0, -3.6, 2001),
+      self.point("rearScan", 4.0, 3.6, 2002),  # front: never LF/RF
+    ])
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.6))
+    self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (1, 5.0, 3.6))
+    self.assertEqual((values["LF_DETECT"], values["RF_DETECT"]), (0, 0))
+
+  def test_rear_scan_priority_and_gates(self):
+    # Camera value already in LR wins; corner object in RR wins over rear scan.
+    values = self.empty_values()
+    values.update({"LR_DETECT": 2, "LR_DETECT_DISTANCE": 9.0, "LR_DETECT_LATERAL": 3.0})
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("corner180", -4.0, -3.0, 1500),
+      self.point("rearScan", -2.0, 3.6, 2000),
+      self.point("rearScan", -2.0, -3.6, 2001),
+    ])
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"]), (2, 9.0))
+    self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"]), (1, 4.0))
+
+    for bad in (self.point("rearScan", -0.2, 3.6), self.point("rearScan", -25.6, 3.6),
+                self.point("rearScan", -3.0, 1.3), self.point("rearScan", -3.0, 6.4),
+                self.point("rearScan", -3.0, 3.6, measured=False),
+                self.point("rearScan", float("nan"), 3.6)):
+      values = self.empty_values()
+      fill_ev6_cluster_corner_targets(values, [bad])
+      self.assertEqual(values["LR_DETECT"], 0, bad)
+
+  def test_rear_scan_nearest_per_side(self):
+    values = self.empty_values()
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("rearScan", -8.0, 3.6, 2000),
+      self.point("rearScan", -3.0, 3.0, 2001),
+    ])
+    self.assertEqual((values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (3.0, 3.0))
