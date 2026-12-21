@@ -239,6 +239,37 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
     ])
     self.assertEqual((values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (3.0, 3.0))
 
+  def test_rear_scan_nearest_wins_over_far_corner(self):
+    # A far corner object must not block the passing vehicle the rear scan
+    # is tracking: rearScan wins when more than 5 m nearer. Within the
+    # margin the corner object keeps the slot (same vehicle, no flicker),
+    # and a displayed camera slot is never overridden by either.
+    values = self.empty_values()
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("corner180", 18.0, -6.3, 1500),
+      self.point("rearScan", 2.0, -3.6, 2001),
+      self.point("corner180", 9.0, 3.0, 1501),
+      self.point("rearScan", 4.0, 3.6, 2000),
+    ])
+    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 2.0, 3.6))
+    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 9.0, 3.0))
+
+    # Exactly at the margin the corner object still wins.
+    values = self.empty_values()
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("corner180", -9.0, 3.0, 1500),
+      self.point("rearScan", -4.0, 3.6, 2000),
+    ])
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"]), (1, 9.0))
+
+    values = self.empty_values()
+    values.update({"RF_DETECT": 2, "RF_DETECT_DISTANCE": 20.0, "RF_DETECT_LATERAL": 6.0})
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("corner180", 18.0, -6.3, 1500),
+      self.point("rearScan", 2.0, -3.6, 2001),
+    ])
+    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (2, 20.0, 6.0))
+
   def test_hidden_slot_with_stale_distance_is_filled(self):
     # DETECT == 0 means hidden even if the camera left a stale/invalid
     # DISTANCE in the slot; both passes must fill it. A displayed slot

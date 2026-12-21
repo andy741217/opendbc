@@ -436,48 +436,48 @@ def fill_ev6_cluster_corner_targets(values, points):
   # A slot is taken only when DETECT is nonzero (actually displayed). With
   # DETECT == 0 the camera may still send a stale/invalid DISTANCE, so
   # that field must not block filling a hidden slot.
-  nearest = {}
+  #
+  # Per slot, the nearest corner-object candidate and the nearest rear
+  # corner-radar scan (0x270/0x288, already BCW-confirmed by the publisher)
+  # candidate compete: rearScan wins only when it is more than 5 m nearer,
+  # so a far corner object cannot block the passing vehicle the scan is
+  # tracking, while the same vehicle seen by both sources does not flicker
+  # between them. Quadrant by x/y sign so the scan icon hands off LR->LF
+  # (RR->RF) as the vehicle passes side-front; rearScan front distance is
+  # capped at 15 m, rear at the 25.5 m field limit.
+  corner_nearest = {}
+  scan_nearest = {}
   for point in points:
-    if (not point.measured or point.trackId < 1000
-        or str(point.radarSource) not in ("corner180", "corner235", "corner430")):
+    if not point.measured:
       continue
+    source = str(point.radarSource)
     x, y = float(point.dRel), float(point.yRel)
     if not math.isfinite(x) or not math.isfinite(y) or not 1.4 <= abs(y) <= 6.3:
       continue
-    if not 0.2 < abs(x) <= (60.0 if x > 0 else 25.5):
+    if source in ("corner180", "corner235", "corner430"):
+      if point.trackId < 1000 or not 0.2 < abs(x) <= (60.0 if x > 0 else 25.5):
+        continue
+      nearest = corner_nearest
+    elif source == "rearScan":
+      if not -25.5 <= x <= 15.0 or abs(x) < 0.3:
+        continue
+      nearest = scan_nearest
+    else:
       continue
     slot = ("L" if y > 0 else "R") + ("F" if x > 0 else "R")
     if slot not in nearest or abs(x) < nearest[slot][0]:
       nearest[slot] = (abs(x), abs(y))
 
-  for slot, (distance, lateral) in nearest.items():
+  for slot in corner_nearest.keys() | scan_nearest.keys():
     signal = f"{slot}_DETECT"
     if signal not in values or values[signal]:
       continue
-    values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
-
-  # Rear corner-radar scan (0x270/0x288) candidates, already BCW-confirmed by
-  # the publisher. Lowest priority: only fill slots still empty after the
-  # camera values and the corner-object pass above. Quadrant by x/y sign so
-  # the icon hands off LR->LF (RR->RF) as the vehicle passes side-front;
-  # front distance is capped at 15 m, rear at the 25.5 m field limit.
-  nearest = {}
-  for point in points:
-    if not point.measured or str(point.radarSource) != "rearScan":
-      continue
-    x, y = float(point.dRel), float(point.yRel)
-    if not math.isfinite(x) or not math.isfinite(y):
-      continue
-    if not -25.5 <= x <= 15.0 or not 1.4 <= abs(y) <= 6.3 or abs(x) < 0.3:
-      continue
-    slot = ("L" if y > 0 else "R") + ("F" if x > 0 else "R")
-    if slot not in nearest or abs(x) < nearest[slot][0]:
-      nearest[slot] = (abs(x), abs(y))
-
-  for slot, (distance, lateral) in nearest.items():
-    signal = f"{slot}_DETECT"
-    if signal not in values or values[signal]:
-      continue
+    corner = corner_nearest.get(slot)
+    scan = scan_nearest.get(slot)
+    if scan is not None and (corner is None or corner[0] - scan[0] > 5.0):
+      distance, lateral = scan
+    else:
+      distance, lateral = corner
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
 
 
