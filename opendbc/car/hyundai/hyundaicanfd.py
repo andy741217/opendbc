@@ -433,6 +433,9 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
 
 
 def fill_ev6_cluster_corner_targets(values, points):
+  # A slot is taken only when DETECT is nonzero (actually displayed). With
+  # DETECT == 0 the camera may still send a stale/invalid DISTANCE, so
+  # that field must not block filling a hidden slot.
   nearest = {}
   for point in points:
     if (not point.measured or point.trackId < 1000
@@ -449,7 +452,7 @@ def fill_ev6_cluster_corner_targets(values, points):
 
   for slot, (distance, lateral) in nearest.items():
     signal = f"{slot}_DETECT"
-    if signal not in values or values[signal] or values.get(f"{signal}_DISTANCE", 0):
+    if signal not in values or values[signal]:
       continue
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
 
@@ -471,7 +474,7 @@ def fill_ev6_cluster_corner_targets(values, points):
 
   for slot, (distance, lateral) in nearest.items():
     signal = f"{slot}_DETECT"
-    if signal not in values or values[signal] or values.get(f"{signal}_DISTANCE", 0):
+    if signal not in values or values[signal]:
       continue
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
 

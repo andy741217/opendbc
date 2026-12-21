@@ -221,3 +221,21 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       self.point("rearScan", -3.0, 3.0, 2001),
     ])
     self.assertEqual((values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (3.0, 3.0))
+
+  def test_hidden_slot_with_stale_distance_is_filled(self):
+    # DETECT == 0 means hidden even if the camera left a stale/invalid
+    # DISTANCE in the slot; both passes must fill it. A displayed slot
+    # (DETECT nonzero) is never overridden.
+    values = self.empty_values()
+    values.update({"LR_DETECT_DISTANCE": 25.5, "LR_DETECT_LATERAL": 0.0,
+                   "LF_DETECT_DISTANCE": 204.7, "LF_DETECT_LATERAL": 0.0,
+                   "RR_DETECT": 2, "RR_DETECT_DISTANCE": 9.0, "RR_DETECT_LATERAL": 3.0})
+    fill_ev6_cluster_corner_targets(values, [
+      self.point("rearScan", -3.0, 3.6, 2000),
+      self.point("corner180", 8.0, 3.6, 1500),
+      self.point("rearScan", -2.0, -3.6, 2001),
+      self.point("corner180", -4.0, -3.0, 1501),
+    ])
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.6))
+    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 8.0, 3.6))
+    self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (2, 9.0, 3.0))
