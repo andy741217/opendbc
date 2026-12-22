@@ -35,6 +35,7 @@ BCW_ADDR = 0x1BA
 # per bit, checked against front/corner radar as vehicles pass into view.
 # 0x280-0x287 look like 0.05 per bit (static objects) and are not used.
 # Bits 32-39 are not an age (often constant). Object IDs repeat within a frame.
+# Object ID is bits 24-29. Bits 31-34 look like a confidence (not used).
 OBJECT_ADDRS = range(0x279, 0x280)
 OBJECT_SCALE = 0.1
 OBJECT_TTL = 200 * MS
@@ -55,7 +56,7 @@ def decode_object(dat):
   if (v >> 64) & 0x7FF == 0x7FF and (v >> 75) & 0x1FFF == 0:
     return None
   return (_signed(v, 64, 12) * OBJECT_SCALE, _signed(v, 76, 11) * OBJECT_SCALE, _signed(v, 87, 11) * OBJECT_SCALE,
-          (v >> 32) & 0xFF, (v >> 44) & 0x7F)
+          (v >> 32) & 0xFF, (v >> 24) & 0x3F)
 
 # Same seven little-endian records as hyundai_canfd_rear_scan.dbc.
 # Byte 7 is not a sample.
