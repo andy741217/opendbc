@@ -556,7 +556,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         self._clear_point(t_id)
         self.pts[t_id].trackId = t_id
         self.pts[t_id].radarSource = "corner430"
-      for t_id, d_rel, y_rel, v_rel in self.rear_scan.points(self.rear_scan_t):
+      for t_id, d_rel, y_rel, v_rel in self.rear_scan.points(self.rear_scan_t, getattr(self, "ego_stopped", False)):
         pt = self.pts[t_id]
         pt.measured = True
         pt.dRel = d_rel

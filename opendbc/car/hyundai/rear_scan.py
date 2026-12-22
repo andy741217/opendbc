@@ -43,6 +43,7 @@ OBJECT_HOLD = 1000 * MS    # keep following the same object briefly after BCW en
 OBJECT_X = (-25.0, -0.3)   # behind only, so these can never become a lead
 OBJECT_ABS_Y = (1.5, 5.0)
 OBJECT_MIN_VX = -3.0       # m/s; faster falling behind is likely roadside clutter
+STOPPED_CONFIRM = 300 * MS  # without BCW (ego stopped) an object must persist this long
 
 
 def _signed(value, start, bits):
@@ -226,7 +227,7 @@ class RearScanTracker:
     """Raw per-side track snapshots (incl. dot state), for shadow/tests."""
     return {side: track.snapshot(t, self.bcw.get(side)) for side, track in self.tracks.items()}
 
-  def object_point(self, side, t):
+  def object_point(self, side, t, stopped=False):
     sign = 1 if side == "L" else -1
     rows = [o for stamp, o in self.objects.values()
             if o is not None and 0 <= t - stamp < OBJECT_TTL
@@ -236,19 +237,28 @@ class RearScanTracker:
     same = sorted((o for o in rows if held is not None and o[4] == held[0]
                    and abs(o[0] - held[2]) < 2.0 and abs(o[1] - held[3]) < 1.5), key=lambda o: abs(o[0] - held[2]))
     bcw = self.bcw_sides(t)[side]
+    if not bcw and stopped:
+      # BCW stays off at a standstill, so follow the object list on its own.
+      if not rows:
+        self.picked.pop(side, None)
+        return None
+      best = same[0] if same else max(rows, key=lambda o: o[0])
+      since = held[4] if same else t
+      self.picked[side] = best[4], held[1] if same else -OBJECT_HOLD - t, best[0], best[1], since
+      return best if t - since >= STOPPED_CONFIRM else None
     if not bcw and not (same and 0 <= t - held[1] < OBJECT_HOLD):
       self.picked.pop(side, None)
       return None
     if not same and not rows:
       return None
     best = same[0] if same else max(rows, key=lambda o: o[0])  # nearest behind
-    self.picked[side] = best[4], t if bcw else held[1], best[0], best[1]
+    self.picked[side] = best[4], t if bcw else held[1], best[0], best[1], held[4] if same else t
     return best
 
-  def points(self, t):
+  def points(self, t, stopped=False):
     out = []
     for side in ("L", "R"):
-      obj = self.object_point(side, t)
+      obj = self.object_point(side, t, stopped)
       if obj is not None:
         self._xy.pop(side, None)
         out.append((TRACK_IDS[side], obj[0], obj[1], obj[2]))

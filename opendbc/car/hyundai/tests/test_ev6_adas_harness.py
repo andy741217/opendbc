@@ -231,6 +231,27 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       fill_ev6_cluster_corner_targets(values, [bad])
       self.assertEqual(values["LR_DETECT"], 0, bad)
 
+  def test_rear_object_shown_at_standstill_without_bcw(self):
+    from opendbc.car.hyundai.rear_scan import RearScanTracker
+    # x=-4.0 m, y=+3.0 m, object id 7 (0.1 m per bit)
+    dat = ((7 << 24) | ((-40 & 0xFFF) << 64) | (30 << 76)).to_bytes(24, "little")
+    tracker = RearScanTracker()
+    ms = 1_000_000
+    for i in range(10):
+      t = (1000 + 50 * i) * ms
+      tracker.observe(t, 1, 0x279, dat)
+      moving = tracker.points(t)
+      self.assertEqual(moving, [])  # moving without BCW: nothing, as before
+    tracker = RearScanTracker()
+    shown = []
+    for i in range(10):
+      t = (1000 + 50 * i) * ms
+      tracker.observe(t, 1, 0x279, dat)
+      shown.append(tracker.points(t, True))
+    self.assertEqual(shown[5], [])  # not yet confirmed (250 ms)
+    self.assertEqual(shown[6], [(2000, -4.0, 3.0, 0.0)])
+    self.assertEqual(tracker.points(t + 50 * ms), [])  # driving off clears it
+
   def test_cluster_target_lock(self):
     lock = {}
     def show(now, *points):
