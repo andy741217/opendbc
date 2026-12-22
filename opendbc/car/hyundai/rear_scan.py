@@ -33,10 +33,10 @@ BCW_ADDR = 0x1BA
 
 # 0x279-0x287 (bus 1, 24 bytes): one object per message. Layout inferred from
 # rlogs (position/velocity consistency and BCW side agreement), scale assumed.
+# Bits 32-39 are not an age (often constant). Object IDs repeat within a frame.
 OBJECT_ADDRS = range(0x279, 0x288)
 OBJECT_TTL = 200 * MS
 OBJECT_HOLD = 1000 * MS    # keep following the same object briefly after BCW ends
-OBJECT_MIN_AGE = 5
 OBJECT_X = (-25.0, -0.3)   # behind only, so these can never become a lead
 OBJECT_ABS_Y = (1.5, 5.0)
 OBJECT_MIN_VX = -3.0       # m/s; faster falling behind is likely roadside clutter
@@ -48,7 +48,7 @@ def _signed(value, start, bits):
 
 
 def decode_object(dat):
-  """(x, y, vx, age, object_id) or None for an empty slot. y > 0 is left."""
+  """(x, y, vx, unknown_32, object_id) or None for an empty slot. y > 0 is left."""
   v = int.from_bytes(dat, "little")
   if (v >> 64) & 0x7FF == 0x7FF and (v >> 75) & 0x1FFF == 0:
     return None
@@ -226,11 +226,12 @@ class RearScanTracker:
   def object_point(self, side, t):
     sign = 1 if side == "L" else -1
     rows = [o for stamp, o in self.objects.values()
-            if o is not None and 0 <= t - stamp < OBJECT_TTL and o[3] >= OBJECT_MIN_AGE
+            if o is not None and 0 <= t - stamp < OBJECT_TTL
             and OBJECT_X[0] <= o[0] <= OBJECT_X[1] and OBJECT_ABS_Y[0] <= sign * o[1] <= OBJECT_ABS_Y[1]
             and o[2] >= OBJECT_MIN_VX]
     held = self.picked.get(side)
-    same = [o for o in rows if held is not None and o[4] == held[0]]
+    same = sorted((o for o in rows if held is not None and o[4] == held[0]
+                   and abs(o[0] - held[2]) < 2.0 and abs(o[1] - held[3]) < 1.5), key=lambda o: abs(o[0] - held[2]))
     bcw = self.bcw_sides(t)[side]
     if not bcw and not (same and 0 <= t - held[1] < OBJECT_HOLD):
       self.picked.pop(side, None)
@@ -238,7 +239,7 @@ class RearScanTracker:
     if not same and not rows:
       return None
     best = same[0] if same else max(rows, key=lambda o: o[0])  # nearest behind
-    self.picked[side] = best[4], t if bcw else held[1]
+    self.picked[side] = best[4], t if bcw else held[1], best[0], best[1]
     return best
 
   def points(self, t):
