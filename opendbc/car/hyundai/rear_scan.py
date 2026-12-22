@@ -31,6 +31,30 @@ SIDES = {base + i: side for base, side in zip(BASES, ("L", "R")) for i in range(
 TRACK_IDS = {"L": 2000, "R": 2001}
 BCW_ADDR = 0x1BA
 
+# 0x279-0x287 (bus 1, 24 bytes): one object per message. Layout inferred from
+# rlogs (position/velocity consistency and BCW side agreement), scale assumed.
+OBJECT_ADDRS = range(0x279, 0x288)
+OBJECT_TTL = 200 * MS
+OBJECT_HOLD = 1000 * MS    # keep following the same object briefly after BCW ends
+OBJECT_MIN_AGE = 5
+OBJECT_X = (-25.0, -0.3)   # behind only, so these can never become a lead
+OBJECT_ABS_Y = (1.5, 5.0)
+OBJECT_MIN_VX = -3.0       # m/s; faster falling behind is likely roadside clutter
+
+
+def _signed(value, start, bits):
+  v = (value >> start) & ((1 << bits) - 1)
+  return v - (1 << bits) if v >= 1 << (bits - 1) else v
+
+
+def decode_object(dat):
+  """(x, y, vx, age, object_id) or None for an empty slot. y > 0 is left."""
+  v = int.from_bytes(dat, "little")
+  if (v >> 64) & 0x7FF == 0x7FF and (v >> 75) & 0x1FFF == 0:
+    return None
+  return (_signed(v, 64, 12) * 0.05, _signed(v, 76, 11) * 0.05, _signed(v, 87, 11) * 0.05,
+          (v >> 32) & 0xFF, (v >> 44) & 0x7F)
+
 # Same seven little-endian records as hyundai_canfd_rear_scan.dbc.
 # Byte 7 is not a sample.
 OFFSETS = (3, 8, 12, 16, 20, 24, 28)
@@ -152,6 +176,8 @@ class RearScanTracker:
     self.tracks = {s: SectorTrack() for s in "LR"}
     self.last_t = None
     self._xy = {}  # side -> (t, x, vx) for v_rel estimation
+    self.objects = {}  # address -> (t, decoded object)
+    self.picked = {}  # side -> (object_id, last BCW-confirmed t)
 
   def clear(self):
     self.__init__()
@@ -167,6 +193,8 @@ class RearScanTracker:
             self.bcw[side] = t
           else:
             self.bcw.pop(side, None)
+      elif src == 1 and address in OBJECT_ADDRS and len(dat) == 24:
+        self.objects[address] = t, decode_object(dat)
       elif src == 1 and address in SIDES and len(dat) == 32:
         side = SIDES[address]
         group = address - (BASES[0] if side == "L" else BASES[1])
@@ -195,9 +223,32 @@ class RearScanTracker:
     """Raw per-side track snapshots (incl. dot state), for shadow/tests."""
     return {side: track.snapshot(t, self.bcw.get(side)) for side, track in self.tracks.items()}
 
+  def object_point(self, side, t):
+    sign = 1 if side == "L" else -1
+    rows = [o for stamp, o in self.objects.values()
+            if o is not None and 0 <= t - stamp < OBJECT_TTL and o[3] >= OBJECT_MIN_AGE
+            and OBJECT_X[0] <= o[0] <= OBJECT_X[1] and OBJECT_ABS_Y[0] <= sign * o[1] <= OBJECT_ABS_Y[1]
+            and o[2] >= OBJECT_MIN_VX]
+    held = self.picked.get(side)
+    same = [o for o in rows if held is not None and o[4] == held[0]]
+    bcw = self.bcw_sides(t)[side]
+    if not bcw and not (same and 0 <= t - held[1] < OBJECT_HOLD):
+      self.picked.pop(side, None)
+      return None
+    if not same and not rows:
+      return None
+    best = same[0] if same else max(rows, key=lambda o: o[0])  # nearest behind
+    self.picked[side] = best[4], t if bcw else held[1]
+    return best
+
   def points(self, t):
     out = []
     for side in ("L", "R"):
+      obj = self.object_point(side, t)
+      if obj is not None:
+        self._xy.pop(side, None)
+        out.append((TRACK_IDS[side], obj[0], obj[1], obj[2]))
+        continue
       row = self.tracks[side].snapshot(t, self.bcw.get(side))
       if row is None or row["state"] not in ("bcw", "follow"):
         self._xy.pop(side, None)
