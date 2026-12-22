@@ -478,7 +478,7 @@ def fill_ev6_cluster_corner_targets(values, points):
       distance, lateral = scan
     else:
       distance, lateral = corner
-    values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": lateral})
+    values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": max(lateral - 1.0, 1.4)})
 
 
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
