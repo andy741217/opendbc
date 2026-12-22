@@ -192,9 +192,9 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       self.point("rearScan", -5.0, -3.6, 2001),
       self.point("rearScan", 4.0, -3.6, 2002),
     ])
-    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 2.6))
-    self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (1, 5.0, 2.6))
-    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 4.0, 2.6))
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.1))
+    self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (1, 5.0, 3.1))
+    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 4.0, 3.1))
     self.assertEqual(values["LF_DETECT"], 0)
 
   def test_rear_scan_front_corner_priority_and_cap(self):
@@ -256,7 +256,7 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       self.point("rearScan", -8.0, 3.6, 2000),
       self.point("rearScan", -3.0, 3.0, 2001),
     ])
-    self.assertEqual((values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (3.0, 2.0))
+    self.assertEqual((values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (3.0, 2.7))
 
   def test_rear_scan_nearest_wins_over_far_corner(self):
     # A far corner object must not block the passing vehicle the rear scan
@@ -270,8 +270,8 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       self.point("corner180", 9.0, 3.0, 1501),
       self.point("rearScan", 4.0, 3.6, 2000),
     ])
-    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 2.0, 2.6))
-    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 9.0, 2.0))
+    self.assertEqual((values["RF_DETECT"], values["RF_DETECT_DISTANCE"], values["RF_DETECT_LATERAL"]), (1, 2.0, 3.1))
+    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 9.0, 2.7))
 
     # Exactly at the margin the corner object still wins.
     values = self.empty_values()
@@ -303,8 +303,8 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       self.point("rearScan", -2.0, -3.6, 2001),
       self.point("corner180", -4.0, -3.0, 1501),
     ])
-    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 2.6))
-    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 8.0, 2.6))
+    self.assertEqual((values["LR_DETECT"], values["LR_DETECT_DISTANCE"], values["LR_DETECT_LATERAL"]), (1, 3.0, 3.1))
+    self.assertEqual((values["LF_DETECT"], values["LF_DETECT_DISTANCE"], values["LF_DETECT_LATERAL"]), (1, 8.0, 3.1))
     self.assertEqual((values["RR_DETECT"], values["RR_DETECT_DISTANCE"], values["RR_DETECT_LATERAL"]), (2, 9.0, 3.0))
 
 
