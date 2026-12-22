@@ -31,10 +31,12 @@ SIDES = {base + i: side for base, side in zip(BASES, ("L", "R")) for i in range(
 TRACK_IDS = {"L": 2000, "R": 2001}
 BCW_ADDR = 0x1BA
 
-# 0x279-0x287 (bus 1, 24 bytes): one object per message. Layout inferred from
-# rlogs (position/velocity consistency and BCW side agreement), scale assumed.
+# 0x279-0x27F (bus 1, 24 bytes): one moving object per message. 0.1 m and 0.1 m/s
+# per bit, checked against front/corner radar as vehicles pass into view.
+# 0x280-0x287 look like 0.05 per bit (static objects) and are not used.
 # Bits 32-39 are not an age (often constant). Object IDs repeat within a frame.
-OBJECT_ADDRS = range(0x279, 0x288)
+OBJECT_ADDRS = range(0x279, 0x280)
+OBJECT_SCALE = 0.1
 OBJECT_TTL = 200 * MS
 OBJECT_HOLD = 1000 * MS    # keep following the same object briefly after BCW ends
 OBJECT_X = (-25.0, -0.3)   # behind only, so these can never become a lead
@@ -52,7 +54,7 @@ def decode_object(dat):
   v = int.from_bytes(dat, "little")
   if (v >> 64) & 0x7FF == 0x7FF and (v >> 75) & 0x1FFF == 0:
     return None
-  return (_signed(v, 64, 12) * 0.05, _signed(v, 76, 11) * 0.05, _signed(v, 87, 11) * 0.05,
+  return (_signed(v, 64, 12) * OBJECT_SCALE, _signed(v, 76, 11) * OBJECT_SCALE, _signed(v, 87, 11) * OBJECT_SCALE,
           (v >> 32) & 0xFF, (v >> 44) & 0x7F)
 
 # Same seven little-endian records as hyundai_canfd_rear_scan.dbc.
