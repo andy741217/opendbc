@@ -44,6 +44,12 @@ def _read_int_param(name: str, default: int = 0) -> int:
     return default
 
 
+# A front radar slot can be reused for another object between two 20 Hz cycles.
+FRONT_NEW_ID_START = 100000
+FRONT_MAX_DREL_JUMP = 3.0
+FRONT_MAX_YREL_JUMP = 1.5
+FRONT_DT = 0.05
+
 RADAR_START_ADDR = 0x500
 RADAR_MSG_COUNT = 32
 
@@ -250,6 +256,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     self.corner_object_missed_updates = 0
     self.corner_object_180_missed_updates = 0
     self.corner_object_track_ids = CornerObjectTrackIdManager()
+    self.front_last: dict[int, tuple[int, float, float, float]] = {}
+    self.front_next_id = FRONT_NEW_ID_START
 
     # Group 3 object-list layout is not validated for this port; keep group 1/2 active.
     self.rcp_tracks = None if self.radar_group3 else get_canfd_radar_can_parser(
@@ -373,6 +381,22 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     self.dRel_last = d_rel
     self.vRel_last = v_rel
 
+  def _assign_front_id(self, slot, pt):
+    last = self.front_last.get(slot)
+    if not pt.measured:
+      self.front_last.pop(slot, None)
+      return
+    if last is None:
+      track_id = slot
+    else:
+      track_id, d_rel, y_rel, v_rel = last
+      if (abs(pt.dRel - (d_rel + v_rel * FRONT_DT)) > FRONT_MAX_DREL_JUMP or
+          abs(pt.yRel - y_rel) > FRONT_MAX_YREL_JUMP):
+        track_id = self.front_next_id
+        self.front_next_id += 1
+    pt.trackId = track_id
+    self.front_last[slot] = (track_id, pt.dRel, pt.yRel, pt.vRel)
+
   def _update_tracks(self, updated_messages):
     t_id = 32
     for addr in range(self.radar_start_addr, self.radar_start_addr + self.radar_msg_count):
@@ -384,7 +408,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
       pt = self.pts[t_id]
       pt.trackId = t_id
       pt.radarSource = "frontRadar"
-      pt.measured = bool(valid and (self.radar_group1 or addr in updated_messages))
+      pt.measured = bool(valid and addr in updated_messages)
       if not pt.measured:
         pt.dRel = 0.0
         pt.yRel = 0.0
@@ -406,6 +430,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         pt.vLead = pt.vRel + self.v_ego
         pt.aRel = msg["REL_ACCEL"]
         pt.yvRel = msg["LAT_SPEED"]
+      self._assign_front_id(t_id, pt)
       t_id += 1
 
     if self.radar_group1:
@@ -415,7 +440,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         pt = self.pts[t_id]
         pt.trackId = t_id
         pt.radarSource = "frontRadar"
-        pt.measured = bool(valid)
+        pt.measured = bool(valid and addr in updated_messages)
         if not pt.measured:
           pt.dRel = 0.0
           pt.yRel = 0.0
@@ -430,6 +455,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
           pt.vLead = pt.vRel + self.v_ego
           pt.aRel = msg["REL_ACCEL2"]
           pt.yvRel = msg["LAT_SPEED2"]
+        self._assign_front_id(t_id, pt)
         t_id += 1
 
   def _clear_point(self, t_id):
@@ -515,9 +541,10 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     try:
       for t, frames in can_strings:
         self.rear_scan_t = t
-        for frame in frames:
-          if frame.address == 0x1BA or 0x270 <= frame.address <= 0x28F:
-            self.rear_scan.observe(t, frame.src, frame.address, frame.dat)
+        # runtime frames are plain (address, dat, src) tuples; CanData unpacks the same way
+        for address, dat, src in frames:
+          if address == 0x1BA or 0x270 <= address <= 0x28F:
+            self.rear_scan.observe(t, src, address, dat)
     except Exception:
       self.rear_scan = None
 
