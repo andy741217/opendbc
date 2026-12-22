@@ -432,7 +432,39 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   return msg, values["aReqValue"]
 
 
-def fill_ev6_cluster_corner_targets(values, points):
+def _lock_cluster_target(lock, slot, candidates, best, moved_ids, now):
+  # Keep showing the same object in a slot. Another candidate takes over only
+  # when it stays more than 2 m nearer for 0.2 s, or the held one has been
+  # missing for 0.3 s. Candidates are (abs_x, abs_y, track_id).
+  held = lock.get(slot)
+  pending = None
+  if held is not None:
+    x, y, track_id, seen, pending = held
+    same = [c for c in candidates if (c[2] == track_id and abs(c[0] - x) < 3.0 and abs(c[1] - y) < 1.2)
+            or (abs(c[0] - x) < 1.5 and abs(c[1] - y) < 0.6)]
+    if same:
+      kept = min(same, key=lambda c: (c[2] != track_id, abs(c[0] - x) + abs(c[1] - y)))
+      if best[0] < kept[0] - 2.0:
+        pending = now if pending is None else pending
+        if now - pending < 0.2:
+          best = kept
+        else:
+          pending = None
+      else:
+        best, pending = kept, None
+    elif now - seen <= 0.3 and track_id not in moved_ids:
+      lock[slot] = (x, y, track_id, seen, None)
+      return x, y
+    else:
+      pending = None
+  if best is None:
+    lock.pop(slot, None)
+    return None
+  lock[slot] = (best[0], best[1], best[2], now, pending)
+  return best[0], best[1]
+
+
+def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
   # A slot is taken only when DETECT is nonzero (actually displayed). With
   # DETECT == 0 the camera may still send a stale/invalid DISTANCE, so
   # that field must not block filling a hidden slot.
@@ -447,6 +479,7 @@ def fill_ev6_cluster_corner_targets(values, points):
   # capped at 15 m, rear at the 25.5 m field limit.
   corner_nearest = {}
   scan_nearest = {}
+  candidates = {}
   for point in points:
     if not point.measured:
       continue
@@ -465,19 +498,31 @@ def fill_ev6_cluster_corner_targets(values, points):
     else:
       continue
     slot = ("L" if y > 0 else "R") + ("F" if x > 0 else "R")
+    candidate = (abs(x), abs(y), getattr(point, "trackId", None))
+    candidates.setdefault(slot, []).append(candidate)
     if slot not in nearest or abs(x) < nearest[slot][0]:
-      nearest[slot] = (abs(x), abs(y))
+      nearest[slot] = candidate
 
-  for slot in corner_nearest.keys() | scan_nearest.keys():
+  slots = corner_nearest.keys() | scan_nearest.keys()
+  if lock is not None:
+    slots = slots | lock.keys()
+  for slot in slots:
     signal = f"{slot}_DETECT"
     if signal not in values or values[signal]:
+      if lock is not None:
+        lock.pop(slot, None)
       continue
     corner = corner_nearest.get(slot)
     scan = scan_nearest.get(slot)
-    if scan is not None and (corner is None or corner[0] - scan[0] > 5.0):
-      distance, lateral = scan
+    best = scan if scan is not None and (corner is None or corner[0] - scan[0] > 5.0) else corner
+    if lock is None:
+      distance, lateral = best[:2]
     else:
-      distance, lateral = corner
+      moved_ids = {c[2] for other, found in candidates.items() if other != slot for c in found}
+      target = _lock_cluster_target(lock, slot, candidates.get(slot, []), best, moved_ids, now)
+      if target is None:
+        continue
+      distance, lateral = target
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": max(lateral - 1.0, 1.4)})
 
 
@@ -530,7 +575,10 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       if CP.carFingerprint == "KIA_EV6" and enable_corner_radar > 0 and CS.out.canValid:
         stamp, points = getattr(CS, "ev6_cluster_radar_snapshot", (0.0, ()))
         if 0.0 <= time.monotonic() - stamp <= 0.25:
-          fill_ev6_cluster_corner_targets(values, points)
+          lock = getattr(CS, "ev6_cluster_lock", None)
+          if lock is None:
+            lock = CS.ev6_cluster_lock = {}
+          fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
   if enable_corner_radar > 0 and HDA_CntrlModSta == 0:

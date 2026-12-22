@@ -231,6 +231,25 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
       fill_ev6_cluster_corner_targets(values, [bad])
       self.assertEqual(values["LR_DETECT"], 0, bad)
 
+  def test_cluster_target_lock(self):
+    lock = {}
+    def show(now, *points):
+      values = self.empty_values()
+      fill_ev6_cluster_corner_targets(values, list(points), lock, now)
+      return (values["LR_DETECT"], values.get("LR_DETECT_DISTANCE")) if values["LR_DETECT"] else None
+
+    car = self.point("corner180", -8.0, 3.0, 1500)
+    near = self.point("corner180", -4.0, 3.0, 1501)
+    self.assertEqual(show(0.00, car), (1, 8.0))
+    self.assertEqual(show(0.05, car, self.point("corner180", -7.0, 3.0, 1502)), (1, 8.0))  # slightly nearer: ignored
+    self.assertEqual(show(0.10, car, near), (1, 8.0))  # much nearer: wait
+    self.assertEqual(show(0.35, car, near), (1, 4.0))  # still there: switch
+    self.assertEqual(show(0.50), (1, 4.0))             # short dropout: hold
+    self.assertIsNone(show(0.70))                      # gone
+    self.assertEqual(show(1.00, car), (1, 8.0))
+    # the same object passing to the front must not leave a copy behind
+    self.assertIsNone(show(1.05, self.point("corner180", 1.0, 3.0, 1500)))
+
   def test_rear_scan_nearest_per_side(self):
     values = self.empty_values()
     fill_ev6_cluster_corner_targets(values, [
