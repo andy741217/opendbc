@@ -75,6 +75,7 @@ class LeadDataCarController:
     self.object_gap = 0
     self.lead_distance = 0
     self.lead_rel_speed = 0
+    self.cluster_lead = None  # (distance, relative speed) for the cluster, held while the lead drops out for a moment
 
   def _update_object_gap(self, lead_distance: float | None):
     new_gap = 5  # Default gap value if no lead distance is provided
@@ -107,6 +108,10 @@ class LeadDataCarController:
     self.lead_distance = self.lead_one.dRel
     self.lead_rel_speed = self.lead_one.vRel
     self._update_lead_visible_hysteresis(self.lead_one.status)
+    if not self.lead_visible:
+      self.cluster_lead = None
+    elif self.lead_one.status:
+      self.cluster_lead = (self.lead_distance, self.lead_rel_speed)
     self._update_object_gap(self.lead_distance)
 
   @property

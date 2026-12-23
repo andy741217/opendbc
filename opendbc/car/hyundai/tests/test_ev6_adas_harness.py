@@ -1,11 +1,13 @@
 import unittest
+from types import SimpleNamespace
 
 from opendbc.car import gen_empty_fingerprint, structs
 from opendbc.car.hyundai import interface, radar_interface as hri
-from opendbc.car.hyundai.hyundaicanfd import CanBus, fill_ev6_cluster_corner_targets
+from opendbc.car.hyundai.hyundaicanfd import CanBus, fill_cluster_lead, fill_ev6_cluster_corner_targets
 from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
 from opendbc.can import CANPacker
+from opendbc.sunnypilot.car.hyundai.lead_data_ext import LeadDataCarController
 from opendbc.car import structs
 
 
@@ -58,6 +60,29 @@ class TestEV6ADASHarness(unittest.TestCase):
 
   def tearDown(self):
     interface.Params = self._orig_params
+
+  def test_cluster_lead(self):
+    none = {"ACC_ObjDist": 204.6, "ACC_ObjRelSpd": 239.5, "ACC_ObjLatPos": 0.0, "HUD_LEAD_INFO": 0, "aReqValue": -0.5}
+    values = dict(none)
+    fill_cluster_lead(values, (18.0, -1.2))
+    self.assertEqual(values, {"ACC_ObjDist": 18.0, "ACC_ObjRelSpd": -1.2, "ACC_ObjLatPos": 0.0, "HUD_LEAD_INFO": 2, "aReqValue": -0.5})
+    # the car's own lead comes first, and without a usable lead nothing changes
+    own = {**none, "ACC_ObjDist": 25.0, "HUD_LEAD_INFO": 1}
+    for start, lead in ((own, (18.0, -1.2)), (none, None), (none, (float("nan"), 0.0)), (none, (0.0, 0.0))):
+      values = dict(start)
+      fill_cluster_lead(values, lead)
+      self.assertEqual(values, start)
+
+  def test_cluster_lead_hold(self):
+    c = LeadDataCarController(None)
+    def feed(status, frames, distance=20.0):
+      for _ in range(frames):
+        c.update_lead_data(SimpleNamespace(leadOne=SimpleNamespace(status=status, dRel=distance, vRel=-1.0), leadTwo=None))
+      return c.cluster_lead
+    self.assertIsNone(feed(True, 20))               # only a flash
+    self.assertEqual(feed(True, 60), (20.0, -1.0))
+    self.assertEqual(feed(False, 30, 0.0), (20.0, -1.0))  # drops out for a moment
+    self.assertIsNone(feed(False, 40, 0.0))
 
   def test_car_params_match_rlog(self):
     cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)

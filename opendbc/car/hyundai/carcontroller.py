@@ -242,7 +242,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       if self.frame % 2 == 0:
         msg, self.accel_value_last = hyundaicanfd.create_acc_control_scc2(
           self.packer_carrot, self.CAN, CC.enabled, self.accel_value_last, accel, stopping,
-          CC.cruiseControl.override, set_speed_in_units, hud_control, CS, self.tuning)
+          CC.cruiseControl.override, set_speed_in_units, hud_control, CS, self.tuning,
+          lead=self.cluster_lead if self.CP.carFingerprint == "KIA_EV6" else None)
         if msg is not None:
           can_sends.append(msg)
         can_sends.extend(hyundaicanfd.create_tcs_messages(self.packer_carrot, self.CAN, CS))

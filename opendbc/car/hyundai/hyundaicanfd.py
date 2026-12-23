@@ -378,8 +378,24 @@ def create_tcs_messages(packer, CAN, CS):
   return ret
 
 
+def fill_cluster_lead(values, lead):
+  """Show openpilot's lead in the cluster when the car reports none, which is always the case while its own cruise control is off.
+
+  lead: (distance m, relative speed m/s) or None. A lead that the car reports itself stays as it is.
+  """
+  if lead is None or values.get("HUD_LEAD_INFO", 0) != 0:
+    return
+  distance, rel_speed = lead
+  if not (math.isfinite(distance) and math.isfinite(rel_speed)) or distance <= 0:
+    return
+  values["ACC_ObjDist"] = float(np.clip(distance, 0.1, 204.0))
+  values["ACC_ObjRelSpd"] = float(np.clip(rel_speed, -100.0, 100.0))
+  values["ACC_ObjLatPos"] = 0.0
+  values["HUD_LEAD_INFO"] = 1 if rel_speed > 0.3 else 2
+
+
 def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopping, gas_override, set_speed,
-                            hud_control, CS, tuning=None, stop_controller=None):
+                            hud_control, CS, tuning=None, stop_controller=None, lead=None):
   if getattr(CS, "scc_control", None) is None:
     return None, accel_value_last
   interlock_active = bool(getattr(CS, "brakeHoldActive", False) or getattr(CS, "parkingBrake", False))
@@ -428,6 +444,7 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
     "AccelLimitBandUpper": 0.0,
     "AccelLimitBandLower": 0.0,
   })
+  fill_cluster_lead(values, lead)
   msg = packer.make_can_msg("SCC_CONTROL", CAN.ECAN, values, rx_counter=rx_counter)
   return msg, values["aReqValue"]
 
