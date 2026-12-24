@@ -481,6 +481,15 @@ def _lock_cluster_target(lock, slot, candidates, best, moved_ids, now):
   return best[0], best[1]
 
 
+def _crossed_beside(lock, slot, candidates):
+  # The candidate that was shown in the other slot of this side a moment ago and has just driven past our middle.
+  held = lock.get(slot[0] + ("R" if slot[1] == "F" else "F"))
+  if held is None or held[0] > 5.0:
+    return None
+  crossed = [c for c in candidates if c[2] == held[2] and c[0] < 5.0 and abs(c[1] - held[1]) < 1.5]
+  return min(crossed, default=None)
+
+
 def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
   # A slot is taken only when DETECT is nonzero (actually displayed). With
   # DETECT == 0 the camera may still send a stale/invalid DISTANCE, so
@@ -521,8 +530,10 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
       nearest[slot] = candidate
 
   slots = corner_nearest.keys() | scan_nearest.keys()
+  crossed = {}
   if lock is not None:
     slots = slots | lock.keys()
+    crossed = {slot: _crossed_beside(lock, slot, found) for slot, found in candidates.items()}
   for slot in slots:
     signal = f"{slot}_DETECT"
     if signal not in values or values[signal]:
@@ -532,6 +543,11 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
     corner = corner_nearest.get(slot)
     scan = scan_nearest.get(slot)
     best = scan if scan is not None and (corner is None or corner[0] - scan[0] > 5.0) else corner
+    if crossed.get(slot) is not None:
+      # Its old slot is cleared in this same message, so it takes the new one at once, also from a car further away.
+      # Waiting for the 0.2 s takeover would leave it out of the picture in between.
+      best = crossed[slot]
+      lock.pop(slot, None)
     if lock is None:
       distance, lateral = best[:2]
     else:

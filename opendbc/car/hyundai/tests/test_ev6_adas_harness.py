@@ -1,3 +1,4 @@
+import math
 import unittest
 from types import SimpleNamespace
 
@@ -276,6 +277,24 @@ class TestFillEV6ClusterRearScan(unittest.TestCase):
     self.assertEqual(shown[5], [])  # not yet confirmed (250 ms)
     self.assertEqual(shown[6], [(2000, -4.0, 3.0, 0.0)])
     self.assertEqual(tracker.points(t + 50 * ms), [])  # driving off clears it
+
+  def test_cluster_car_passing_us_is_never_left_out(self):
+    # A car drives past on either side while another one is already shown further ahead (or behind).
+    for side, sign in (("L", 1), ("R", -1)):
+      for first, far in (("R", 30.0), ("F", -15.0)):
+        way = 1 if first == "R" else -1
+        lock, shown = {}, []
+        for i in range(60):
+          x = way * (-3.0 + 0.1 * i)
+          if abs(x) < 0.4:
+            x = math.copysign(0.4, x)
+          values = {f"{s}_DETECT": 0 for s in ("LF", "RF", "LR", "RR")}
+          points = [SimpleNamespace(measured=True, radarSource="corner180", trackId=t, dRel=d, yRel=sign * 3.2)
+                    for t, d in ((2000, x), (4155, far))]
+          fill_ev6_cluster_corner_targets(values, points, lock, i * 0.05)
+          slot = side + ("F" if x > 0 else "R")
+          shown.append(values[f"{slot}_DETECT"] == 1 and values[f"{slot}_DETECT_DISTANCE"] == abs(x))
+        assert all(shown), (side, first, shown)
 
   def test_cluster_target_lock(self):
     lock = {}
