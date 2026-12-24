@@ -280,3 +280,72 @@ class RearScanTracker:
       self._xy[side] = (t, x, vx)
       out.append((TRACK_IDS[side], x, y, vx))
     return out
+
+
+# Vehicles behind us from the corner radars' own object lists, two banks of 15 slots at 20 Hz covering all sides out to
+# about 100 m. Display only. Checked on drives: positions follow the reported speeds, and ahead of the car they agree with
+# the front radar once half a car length is taken off, so the lists give the center of an object. The banks overlap, so
+# doubles are removed here. Behind us on the left 0x279-0x287 has only the last 20 m, 0x241-0x24F overtaking cars from 60 m.
+SURROUND_BANKS = (range(0x279, 0x288), range(0x241, 0x250))  # the first one wins for a car that both report
+SURROUND_EMPTY_X = 204.0
+SURROUND_HALF_LENGTH = 2.1     # m from the center to the rear bumper, which is what the other radar points give
+SURROUND_LATERAL_OFFSET = 0.3  # m, puts followers at 0 and both neighbouring lanes at the same distance
+SURROUND_MAX_AGE = 0.2         # s
+SURROUND_BEHIND = (-60.0, -1.0)
+SURROUND_MAX_LATERAL = 15.0
+SURROUND_SAME = (2.5, 1.5, 2.0)  # m, m, m/s between the reports of the two banks for one car
+SURROUND_FIRST_ID = 2100       # 2000 and 2001 are the side tracks above
+SURROUND_LAST_ID = 9999
+
+
+class SurroundObjects:
+  def __init__(self):
+    self.tracks = {}  # our id -> (t, x, y, vx, vy, (bank, radar id))
+    self.next_id = SURROUND_FIRST_ID
+
+  @staticmethod
+  def objects(rcp, now):
+    """Fresh objects of both banks, one entry per car: (t, x, y, vx, vy, (bank, radar id))"""
+    first, second = [], []
+    for bank, (addresses, found) in enumerate(zip(SURROUND_BANKS, (first, second), strict=True)):
+      for address in addresses:
+        t, o = rcp.ts_nanos[address]["X"] / 1e9, rcp.vl[address]
+        if 0 <= now - t < SURROUND_MAX_AGE and o["X"] < SURROUND_EMPTY_X:
+          found.append((t, o["X"], o["Y"], o["VX"], o["VY"], (bank, int(o["ID"]))))
+
+    def same(a, b):
+      dt = a[0] - b[0]  # the banks report up to one cycle apart
+      return (abs(b[1] + b[3] * dt - a[1]) < SURROUND_SAME[0] and abs(b[2] + b[4] * dt - a[2]) < SURROUND_SAME[1] and
+              abs(b[3] - a[3]) < SURROUND_SAME[2])
+    objects = first + [o for o in second if not any(same(p, o) for p in first)]
+    return [o for o in objects if SURROUND_BEHIND[0] < o[1] < SURROUND_BEHIND[1] and abs(o[2]) < SURROUND_MAX_LATERAL]
+
+  def points(self, rcp, now):
+    """rcp: CANParser of hyundai_canfd_rear_scan. now: s. Returns (track id, dRel of the rear bumper, yRel, vRel).
+
+    The radar reuses its ids, also within one cycle, so tracks get their own.
+    """
+    old = {number: track for number, track in self.tracks.items() if now - track[0] < 2 * SURROUND_MAX_AGE}
+    waiting, tracks = self.objects(rcp, now), {}
+    # The same radar id in the same bank first, then cars that the other bank took over
+    for takeover in (False, True):
+      left = []
+      for o in waiting:
+        t, x, y, vx, vy, key = o
+        best = None
+        for number, (t0, x0, y0, vx0, vy0, key0) in old.items():
+          if number in tracks or (key0[0] == key[0] or abs(vx - vx0) > SURROUND_SAME[2] if takeover else key0 != key):
+            continue
+          miss = math.hypot(x0 + vx0 * (t - t0) - x, y0 + vy0 * (t - t0) - y)
+          if miss < 2.0 and (best is None or miss < best[0]):
+            best = miss, number
+        if best is None:
+          left.append(o)
+        else:
+          tracks[best[1]] = o
+      waiting = left
+    for o in waiting:
+      tracks[self.next_id] = o
+      self.next_id = SURROUND_FIRST_ID if self.next_id >= SURROUND_LAST_ID else self.next_id + 1
+    self.tracks = tracks
+    return [(number, x - SURROUND_HALF_LENGTH, y + SURROUND_LATERAL_OFFSET, vx) for number, (_, x, y, vx, _, _) in tracks.items()]

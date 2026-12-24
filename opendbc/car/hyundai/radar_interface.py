@@ -8,7 +8,7 @@ from opendbc.car.hyundai.values import (
   DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR,
 )
 try:
-  from opendbc.car.hyundai.rear_scan import RearScanTracker, TRACK_IDS as REAR_SCAN_TRACK_IDS
+  from opendbc.car.hyundai.rear_scan import RearScanTracker, SURROUND_BANKS, SurroundObjects, TRACK_IDS as REAR_SCAN_TRACK_IDS
 except Exception:
   # Rear scan is display/track only; a missing/broken module (e.g. partial
   # submodule update) must not take down the whole radar interface.
@@ -317,7 +317,9 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     # on-device capnp rebuild/manager startup, so no schema change.
     self.rear_scan = RearScanTracker() if RearScanTracker is not None and CP.carFingerprint == CAR.KIA_EV6 and self.enable_corner_radar > 0 else None
     self.rear_scan_t = 0
+    self.surround = None if self.rear_scan is None else SurroundObjects()
     if self.rear_scan is not None:
+      self.rcp_surround = CANParser("hyundai_canfd_rear_scan", [(address, 20) for bank in SURROUND_BANKS for address in bank], CanBus(CP).ACAN)
       for t_id in REAR_SCAN_TRACK_IDS.values():
         pt = structs.RadarData.RadarPoint()
         pt.trackId = t_id
@@ -562,6 +564,27 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
             self.rear_scan.observe(t, src, address, dat)
     except Exception:
       self.rear_scan = None
+    try:
+      if self.surround is not None:
+        self.rcp_surround.update(can_strings)
+    except Exception:
+      self.surround = None
+
+  def _surround_points(self, can_strings):
+    # Everything the corner radars see behind us, for displayPoints only: control reads points.
+    if self.surround is None:
+      return []
+    try:
+      ret = []
+      for t_id, d_rel, y_rel, v_rel in self.surround.points(self.rcp_surround, can_strings[-1][0] / 1e9):
+        pt = structs.RadarData.RadarPoint()
+        pt.trackId, pt.radarSource, pt.measured = t_id, "corner430", True
+        pt.dRel, pt.yRel, pt.vRel = d_rel, y_rel, v_rel
+        ret.append(pt)
+      return ret
+    except Exception:
+      self.surround = None
+      return []
 
   def _apply_rear_scan_points(self):
     if self.rear_scan is None:
@@ -660,5 +683,5 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     self._apply_rear_scan_points()
     points = [point for point in self.pts.values() if point.measured]
     ret.points = points
-    ret.displayPoints = points
+    ret.displayPoints = points if can_error else points + self._surround_points(can_strings)
     return ret

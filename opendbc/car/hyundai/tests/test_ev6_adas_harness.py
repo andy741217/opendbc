@@ -3,11 +3,11 @@ import unittest
 from types import SimpleNamespace
 
 from opendbc.car import gen_empty_fingerprint, structs
-from opendbc.car.hyundai import interface, radar_interface as hri
+from opendbc.car.hyundai import interface, radar_interface as hri, rear_scan as rs
 from opendbc.car.hyundai.hyundaicanfd import CanBus, fill_cluster_lead, fill_ev6_cluster_corner_targets
 from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
-from opendbc.can import CANPacker
+from opendbc.can import CANPacker, CANParser
 from opendbc.sunnypilot.car.hyundai.lead_data_ext import LeadDataCarController
 from opendbc.car import structs
 
@@ -122,6 +122,67 @@ class TestEV6ADASHarness(unittest.TestCase):
     self.assertIn("carrot_cam", ci.can_parsers)
     self.assertEqual(ci.can_parsers["carrot_pt"].bus, 0)
     self.assertEqual(ci.can_parsers["carrot_cam"].bus, 2)
+
+
+class TestSurroundObjects(unittest.TestCase):
+  """Corner radar object lists 0x279-0x287 (first bank) and 0x241-0x24F (second bank)."""
+  EMPTY = (0x7FF << 64).to_bytes(24, "little")
+
+  def setUp(self):
+    self.packer = CANPacker("hyundai_canfd_rear_scan")
+    self.rcp = CANParser("hyundai_canfd_rear_scan", [(a, 20) for bank in rs.SURROUND_BANKS for a in bank], 1)
+    self.objects = rs.SurroundObjects()
+
+  def frame(self, x, y, vx, number, vy=0):
+    return self.packer.make_can_msg("CORNER_OBJECT_279", 1, {"X": x, "Y": y, "VX": vx, "VY": vy, "ID": number})[1]
+
+  def feed(self, t, first=(), second=(), bus=1):
+    frames = [(base + i, bank[i] if i < len(bank) else self.EMPTY, bus) for base, bank in ((0x279, first), (0x241, second)) for i in range(4)]
+    self.rcp.update([(int(t * 1e9), frames)])
+    return self.objects.points(self.rcp, t)
+
+  def test_real_frame(self):
+    # an oncoming car next to us, recorded 2026-12-23
+    self.rcp.update([(1, [(0x279, bytes.fromhex("f45948a700590269f45f05d503f01f0013d0c292a20a0000"), 1)])])
+    self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, -1.2, 8.5, -8.6, 0.0])
+
+  def test_position(self):
+    (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-80, 0, 0, 7)])
+    self.assertEqual((number, round(d, 2), round(y, 2), round(v, 2)), (2100, -12.1, 3.5, 2))
+
+  def test_ids(self):
+    # the same radar id twice in one cycle, then both move and swap slots
+    a = {round(d): n for n, d, *_ in self.feed(1.0, [self.frame(-10, 3, 2, 5), self.frame(-30, -3, 0, 5)])}
+    b = {round(d): n for n, d, *_ in self.feed(1.05, [self.frame(-30, -3, 0, 5), self.frame(-9.9, 3, 2, 5)])}
+    self.assertEqual((a[-12], a[-32]), (b[-12], b[-32]))
+    self.assertEqual(len(set(a.values())), 2)
+    # reused for something elsewhere
+    self.assertNotIn(self.feed(1.1, [self.frame(-20, 0, 0, 5)])[0][0], a.values())
+
+  def test_both_banks(self):
+    # one car in both banks and one that only the second bank has
+    a = self.feed(1.0, [self.frame(-10, 3, 2, 5)], [self.frame(-10.5, 3.3, 2, 9), self.frame(-30, -3, 1, 5, 0.8)])
+    self.assertEqual([round(p[1] + rs.SURROUND_HALF_LENGTH) for p in a], [-10, -30])
+    # the car keeps its number when only the other bank still sees it, and when the first one is back
+    b = self.feed(1.05, [], [self.frame(-10.4, 3.3, 2, 9), self.frame(-30, -3, 1, 5, 0.8)])
+    c = self.feed(1.1, [self.frame(-9.8, 3, 2, 6)], [self.frame(-10.3, 3.3, 2, 9), self.frame(-29.9, -3, 1, 5, 0.8)])
+    self.assertEqual({p[0] for p in a}, {p[0] for p in b})
+    self.assertEqual({p[0] for p in a}, {p[0] for p in c})
+
+  def test_stale_and_other_bus(self):
+    self.feed(1.0, [self.frame(-10, 0, 0, 1)])
+    self.assertEqual(self.objects.points(self.rcp, 1.5), [])
+    self.assertEqual(self.feed(2.0, [self.frame(-10, 0, 0, 1)], bus=0), [])
+
+  def test_never_given_to_control(self):
+    interface.Params = lambda: FakeParams(RLOG_PARAMS)
+    CP = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
+    ri = hri.RadarInterface(CP, None)
+    others = [(a, bytes(32), 1) for a in [*range(0x180, 0x185), *range(0x210, 0x220)]]
+    rd = ri.update([(1_000_000_000, [(0x279, self.frame(-10, 3, 2, 5), 1), *others])])
+    self.assertFalse(rd.errors.canError)
+    self.assertEqual([p.trackId for p in rd.displayPoints if p.trackId >= 2100], [2100])
+    self.assertEqual([p for p in rd.points if p.trackId >= 2100], [])
 
 
 if __name__ == "__main__":
