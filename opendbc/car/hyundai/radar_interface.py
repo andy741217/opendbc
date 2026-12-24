@@ -258,6 +258,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     self.corner_object_track_ids = CornerObjectTrackIdManager()
     self.front_last: dict[int, tuple[int, float, float, float]] = {}
     self.front_next_id = FRONT_NEW_ID_START
+    self.front_states: dict[int, tuple[int, int]] = {}
 
     # Group 3 object-list layout is not validated for this port; keep group 1/2 active.
     self.rcp_tracks = None if self.radar_group3 else get_canfd_radar_can_parser(
@@ -397,6 +398,15 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     pt.trackId = track_id
     self.front_last[slot] = (track_id, pt.dRel, pt.yRel, pt.vRel)
 
+  def _front_state(self, slot, state, coast_age):
+    # RadarPoint.trackState, display only: STATE in bits 0-2 (0 and 1: nothing or something new, 4: guessed), how many
+    # cycles in a row the radar has guessed in bits 3-6, bit 7 flips when the slot gets another target.
+    before, side = self.front_states.get(slot, (0, 0))
+    if state < 2 <= before:
+      side ^= 1
+    self.front_states[slot] = state, side
+    return state | coast_age << 3 | side << 7
+
   def _update_tracks(self, updated_messages):
     t_id = 32
     for addr in range(self.radar_start_addr, self.radar_start_addr + self.radar_msg_count):
@@ -409,6 +419,9 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
       pt.trackId = t_id
       pt.radarSource = "frontRadar"
       pt.measured = bool(valid and addr in updated_messages)
+      if self.radar_group1:
+        state = self._front_state(t_id, int(msg["STATE1"]), int(msg["COAST_AGE1"]))
+        pt.trackState = state if pt.measured else 0
       if not pt.measured:
         pt.dRel = 0.0
         pt.yRel = 0.0
@@ -441,6 +454,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         pt.trackId = t_id
         pt.radarSource = "frontRadar"
         pt.measured = bool(valid and addr in updated_messages)
+        state = self._front_state(t_id, int(msg["STATE2"]), int(msg["COAST_AGE2"]))
+        pt.trackState = state if pt.measured else 0
         if not pt.measured:
           pt.dRel = 0.0
           pt.yRel = 0.0

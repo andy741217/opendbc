@@ -199,6 +199,23 @@ class TestEV6ADASRadar(unittest.TestCase):
     self.assertEqual(len(rd.displayPoints), len(rd.points))
 
 
+  def test_front_track_state(self):
+    ri = hri.RadarInterface(self.CP, self.CP_SP)
+    packer = CANPacker("hyundai_canfd_radar_generated")
+
+    def cycle(i, state, coast_age, valid=20):
+      frames = [(*packer.make_can_msg(f"RADAR_TRACK_{addr:x}", 1, {
+        "VALID_CNT1": valid, "LONG_DIST1": 20.0, "STATE1": state, "COAST_AGE1": coast_age,
+        "VALID_CNT2": 20, "LONG_DIST2": 30.0, "STATE2": 3, "COAST_AGE2": 0})[:2], 1) for addr in range(0x210, 0x220)]
+      points = {p.trackId: p.trackState for p in ri.update([(int((1 + i * 0.05) * 1e9), frames)]).points if str(p.radarSource) == "frontRadar"}
+      return points.get(32), points[48]
+
+    self.assertEqual(cycle(0, 3, 0), (3, 3))
+    self.assertEqual(cycle(1, 4, 7), (4 | 7 << 3, 3))
+    self.assertEqual(cycle(2, 0, 0, valid=0), (None, 3))     # the slot is given up
+    self.assertEqual(cycle(3, 2, 0), (2 | 1 << 7, 3))        # and holds another target
+
+
 class TestFillEV6ClusterRearScan(unittest.TestCase):
   @staticmethod
   def point(source, x, y, track_id=2000, measured=True):
