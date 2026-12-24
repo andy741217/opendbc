@@ -282,7 +282,7 @@ class RearScanTracker:
     return out
 
 
-# Vehicles behind us from the corner radars' own object lists, two banks of 15 slots at 20 Hz covering all sides out to
+# Vehicles behind and beside us from the corner radars' own object lists, two banks of 15 slots at 20 Hz covering all sides out to
 # about 100 m. Display only. Checked on drives: positions follow the reported speeds, and ahead of the car they agree with
 # the front radar once half a car length is taken off, so the lists give the center of an object. The banks overlap, so
 # doubles are removed here. Behind us on the left 0x279-0x287 has only the last 20 m, 0x241-0x24F overtaking cars from 60 m.
@@ -292,6 +292,8 @@ SURROUND_HALF_LENGTH = 2.1     # m from the center to the rear bumper, which is 
 SURROUND_LATERAL_OFFSET = 0.3  # m, puts followers at 0 and both neighbouring lanes at the same distance
 SURROUND_MAX_AGE = 0.2         # s
 SURROUND_BEHIND = (-60.0, -1.0)
+# In the lanes beside us the lists go on without a break. The other radars see a car there only once all of it has passed our bumper
+SURROUND_BESIDE = 10.0, 1.5    # m ahead, at least this far to the side
 SURROUND_MAX_LATERAL = 15.0
 SURROUND_SAME = (2.5, 1.5, 2.0)  # m, m, m/s between the reports of the two banks for one car
 SURROUND_FIRST_ID = 2100       # 2000 and 2001 are the side tracks above
@@ -318,7 +320,8 @@ class SurroundObjects:
       return (abs(b[1] + b[3] * dt - a[1]) < SURROUND_SAME[0] and abs(b[2] + b[4] * dt - a[2]) < SURROUND_SAME[1] and
               abs(b[3] - a[3]) < SURROUND_SAME[2])
     objects = first + [o for o in second if not any(same(p, o) for p in first)]
-    return [o for o in objects if SURROUND_BEHIND[0] < o[1] < SURROUND_BEHIND[1] and abs(o[2]) < SURROUND_MAX_LATERAL]
+    return [o for o in objects if SURROUND_BEHIND[0] < o[1] < (SURROUND_BESIDE[0] if abs(o[2]) > SURROUND_BESIDE[1] else SURROUND_BEHIND[1]) and
+            abs(o[2]) < SURROUND_MAX_LATERAL]
 
   def points(self, rcp, now):
     """rcp: CANParser of hyundai_canfd_rear_scan. now: s. Returns (track id, dRel of the rear bumper, yRel, vRel).

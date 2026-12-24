@@ -571,7 +571,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
       self.surround = None
 
   def _surround_points(self, can_strings):
-    # Everything the corner radars see behind us, for displayPoints only: control reads points.
+    # Everything the corner radars see behind and beside us, for displayPoints only: control reads points.
     if self.surround is None:
       return []
     try:

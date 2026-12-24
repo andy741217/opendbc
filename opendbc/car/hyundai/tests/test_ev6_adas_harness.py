@@ -150,6 +150,13 @@ class TestSurroundObjects(unittest.TestCase):
     (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-80, 0, 0, 7)])
     self.assertEqual((number, round(d, 2), round(y, 2), round(v, 2)), (2100, -12.1, 3.5, 2))
 
+  def test_a_passing_car_is_followed_until_it_is_ahead(self):
+    seen = [self.feed(1.0 + i * 0.05, [self.frame(-12 + i * 0.25, 3.2, 5, 5), self.frame(-0.5 + i * 0.05, 0.4, 1, 6)]) for i in range(80)]
+    self.assertEqual({p[0] for points in seen for p in points if p[2] > 2}, {2100})
+    self.assertEqual([len([p for p in points if p[2] > 2]) for points in seen], [1] * 80)
+    self.assertFalse(any(abs(p[2]) < 1.5 for points in seen for p in points))  # what is right ahead is left to the front radar
+    self.assertEqual(self.feed(9.0, [self.frame(10.5, 3.2, 5, 5)]), [])
+
   def test_ids(self):
     # the same radar id twice in one cycle, then both move and swap slots
     a = {round(d): n for n, d, *_ in self.feed(1.0, [self.frame(-10, 3, 2, 5), self.frame(-30, -3, 0, 5)])}
