@@ -396,6 +396,7 @@ typedef struct {
   bool hyundai_canfd_lka_steer_msg_alt;
   bool hyundai_canfd_cluster_direct_tx;
   bool hyundai_canfd_blinker_kick;
+  bool hyundai_canfd_navi_intercept;
 
   bool nissan_alt_eps;
 

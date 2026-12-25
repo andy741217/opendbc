@@ -89,5 +89,63 @@ class TestHyundaiCanfdADASHarness(common.SafetyTestBase):
     self.assertEqual(self.safety.get_rx_checks_len(), 6)
 
 
+class TestHyundaiCanfdADASHarnessNaviIntercept(common.SafetyTestBase):
+  """The car drives itself, only what the navigation tells the ADAS ECU is replaced. Nothing here may depend on openpilot."""
+
+  DBC = "hyundai_canfd_generated"
+  SAFETY_MODEL = CarParams.SafetyModel.hyundaiCanfd
+  SAFETY_PARAM = (HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.CAMERA_SCC | HyundaiSafetyFlags.CANFD_LKA_STEER_MSG |
+                  HyundaiSafetyFlags.CANFD_NAVI_INTERCEPT)
+  # with the flags that would allow more
+  SAFETY_PARAMS = (SAFETY_PARAM, SAFETY_PARAM | HyundaiSafetyFlags.LONG | HyundaiSafetyFlags.CANFD_BLINKER_KICK | HyundaiSafetyFlags.CANFD_CLUSTER_DIRECT_TX)
+  CLAIMS = {0x4A3: "4164240b3e000000", 0x4B4: "06000140808ac8ad", 0x4B9: "cc0701a941340000", 0x4BA: "c1078102ca07206c"}
+
+  def setup(self, param):
+    self.safety.set_safety_hooks(self.SAFETY_MODEL, param)
+    self.safety.init_tests()
+
+  def drive(self, kph, main):
+    for _ in range(10):
+      self._rx(self.packer.make_can_msg_safety("WHEEL_SPEEDS", 0, {f"WHL_Spd{w}Val": kph for w in ("FL", "FR", "RL", "RR")}))
+      self._rx(self.packer.make_can_msg_safety("SCC_CONTROL", 2, {"MainMode_ACC": main, "ACCMode": main}))
+
+  def test_nothing_that_drives(self):
+    for param in self.SAFETY_PARAMS:
+      self.setup(param)
+      self.drive(100, 1)
+      self.safety.set_controls_allowed(True)
+      self.safety.set_controls_allowed_lateral(True)
+      for bus in range(3):
+        for addr in range(0x800):
+          for size in (8, 16, 24, 32):
+            allowed = bus == 2 and size == 8 and addr in self.CLAIMS
+            self.assertEqual(bool(self._tx(libsafety_py.make_CANPacket(addr, bus, bytes(size)))), allowed, (hex(addr), bus, size))
+
+  def test_all_else_passes(self):
+    for param in self.SAFETY_PARAMS:
+      self.setup(param)
+      for addr in range(0x800):
+        self.assertEqual(self.safety.safety_fwd_hook(2, addr), 0, hex(addr))  # steering, cruise, cluster and AEB of the ADAS ECU
+        self.assertEqual(self.safety.safety_fwd_hook(0, addr), -1 if addr in (0x4A3, 0x4B4) else 2, hex(addr))
+
+  def test_road_only_at_speed_with_cruise_main_on(self):
+    for param in self.SAFETY_PARAMS:
+      for kph, main, allowed in ((0, 1, False), (44, 1, False), (46, 1, True), (100, 0, False), (100, 1, True)):
+        self.setup(param)
+        self.drive(kph, main)
+        for engaged in (True, False):  # openpilot does not count
+          self.safety.set_controls_allowed(engaged)
+          self.safety.set_controls_allowed_lateral(engaged)
+          for addr, claim in self.CLAIMS.items():
+            self.assertEqual(bool(self._tx(libsafety_py.make_CANPacket(addr, 2, bytes.fromhex(claim)))), allowed, (hex(addr), kph, main))
+          for addr, own in ((0x4A3, "0000000800000000"), (0x4B4, "0000000000000000")):
+            self.assertTrue(self._tx(libsafety_py.make_CANPacket(addr, 2, bytes.fromhex(own))))
+
+  def test_needs_the_harness(self):
+    for missing in (HyundaiSafetyFlags.CAMERA_SCC, HyundaiSafetyFlags.CANFD_LKA_STEER_MSG):
+      self.setup(self.SAFETY_PARAM & ~missing)
+      self.assertFalse(self._tx(libsafety_py.make_CANPacket(0x4A3, 2, bytes.fromhex("0000000800000000"))))
+
+
 if __name__ == "__main__":
   unittest.main()

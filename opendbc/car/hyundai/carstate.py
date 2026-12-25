@@ -6,7 +6,7 @@ from opendbc.can import CANDefine, CANParser
 from opendbc.car import Bus, create_button_events, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, Buttons, CarControllerParams
+from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, Buttons, CarControllerParams, is_navi_intercept
 from opendbc.car.interfaces import CarStateBase
 
 from opendbc.sunnypilot.car.hyundai.carstate_ext import CarStateExt
@@ -401,6 +401,11 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     CarStateExt.update_canfd_ext(self, ret, ret_sp, can_parsers, speed_factor)
 
     ret.blockPcmEnable = not self.recent_button_interaction()
+
+    if is_navi_intercept(self.CP):
+      # the car's own cruise and steering are not openpilot's: it must not take itself for engaged with them
+      ret.cruiseState.available = ret.cruiseState.enabled = False
+      ret.buttonEvents = []
 
     return ret, ret_sp
 

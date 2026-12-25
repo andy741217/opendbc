@@ -595,6 +595,45 @@ def freeway_trial(CS, hda_on, freeway):
   return FREEWAY_COUNTRIES[trial % len(FREEWAY_COUNTRIES)]
 
 
+def create_navigation_messages(packer, CAN, frame, CS, freeway, hda_on, segment_otherwise):
+  """What the ADAS ECU gets to know of the road. It offers HDA only on a freeway, which it takes from the navigation, and ours has
+  no map of this country. Otherwise it gets what the car sends, also to take HDA back."""
+  ret = []
+  country = freeway_trial(CS, hda_on, freeway)
+  if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
+    if freeway:
+      ret.append(CanData(0x4A3, freeway_info(country), CAN.CAM))
+    else:
+      ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, CS.hda_info_4a3))
+  if frame % 20 == 5 and getattr(CS, "navi_position_4b4", None) is not None:
+    position = CS.navi_position_4b4
+    if freeway:
+      position = (NAVI_POSITION_ON_PATH | (frame // 20 % 4) << 19).to_bytes(8, "little")
+    ret.append(CanData(0x4B4, position, CAN.CAM))
+
+  # the navigation's ADASIS road segment. Road class 2 and form of way 2 is what was sent before
+  if (freeway and not hda_on) or (not freeway and segment_otherwise):
+    if frame % 500 in (10, 20, 30):
+      segment = SEGMENTS_FREEWAY[frame % 500 // 10 - 1] if freeway else "0000808a32300100"
+      ret.append(CanData(0x4B9, bytes.fromhex(segment), CAN.CAM))
+    elif frame % 500 in (40, 50, 60):
+      ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))
+
+  # ADASIS curvature: the cars with HDA on have it all the time, ours never. As theirs, three times and then three times empty
+  if freeway and frame % 200 in (105, 115, 125, 135, 145, 155):
+    ret.append(CanData(0x4BA, bytes.fromhex(CURVE_GENTLE) if frame % 200 < 130 else b"\xff" * 8, CAN.CAM))
+
+  return ret
+
+
+def create_navi_intercept_messages(packer, CAN, frame, CS):
+  """The car drives itself and all else passes: with its cruise main switch on, a freeway from 60 km/h until it is below 50."""
+  speed = FREEWAY_MIN_SPEED - (10 / 3.6 if getattr(CS, "freeway_claimed", False) else 0)
+  CS.freeway_claimed = bool(CS.MainMode_ACC and CS.out.canValid and CS.out.vEgo > speed)
+  hda_on = CS.lfahda_cluster is not None and CS.lfahda_cluster["HDA_CntrlModSta"] != 0
+  return create_navigation_messages(packer, CAN, frame, CS, CS.freeway_claimed, hda_on, False)
+
+
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
                                stopping, now_nanos=None):
   ret = []
@@ -650,32 +689,8 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
           fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
-  # The ADAS ECU offers HDA only on a freeway, which it takes from the navigation. Ours has no map of this country, so while
-  # openpilot drives the ADAS ECU is told that it is on one. Otherwise it gets what the car sends, also to take HDA back.
   # It has to know before cruise comes on, so steering alone is enough at speed.
   freeway = (CC.enabled or (CC.latActive and CS.out.vEgo > FREEWAY_MIN_SPEED)) and not interlock_active
-  country = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
-  if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
-    if freeway:
-      ret.append(CanData(0x4A3, freeway_info(country), CAN.CAM))
-    else:
-      ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, CS.hda_info_4a3))
-  if frame % 20 == 5 and getattr(CS, "navi_position_4b4", None) is not None:
-    position = CS.navi_position_4b4
-    if freeway:
-      position = (NAVI_POSITION_ON_PATH | (frame // 20 % 4) << 19).to_bytes(8, "little")
-    ret.append(CanData(0x4B4, position, CAN.CAM))
-
-  # the navigation's ADASIS road segment. Road class 2 and form of way 2 is what was sent before
-  if enable_corner_radar > 0 and (HDA_CntrlModSta == 0 or not freeway):
-    if frame % 500 in (10, 20, 30):
-      segment = SEGMENTS_FREEWAY[frame % 500 // 10 - 1] if freeway else "0000808a32300100"
-      ret.append(CanData(0x4B9, bytes.fromhex(segment), CAN.CAM))
-    elif frame % 500 in (40, 50, 60):
-      ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))
-
-  # ADASIS curvature: the cars with HDA on have it all the time, ours never. As theirs, three times and then three times empty
-  if freeway and frame % 200 in (105, 115, 125, 135, 145, 155):
-    ret.append(CanData(0x4BA, bytes.fromhex(CURVE_GENTLE) if frame % 200 < 130 else b"\xff" * 8, CAN.CAM))
+  ret += create_navigation_messages(packer, CAN, frame, CS, freeway, HDA_CntrlModSta != 0, enable_corner_radar > 0)
 
   return ret

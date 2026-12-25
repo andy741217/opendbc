@@ -27,6 +27,7 @@ static void hyundai_common_init(uint16_t param) {
   const uint16_t HYUNDAI_PARAM_ALT_LIMITS = 64;  // TODO: shift this down with the rest of the common flags
   const uint16_t HYUNDAI_PARAM_FCEV_GAS = 256;
   const uint16_t HYUNDAI_PARAM_ALT_LIMITS_2 = 512;
+  const uint16_t HYUNDAI_PARAM_CANFD_NAVI_INTERCEPT = 1024;
   const uint16_t HYUNDAI_PARAM_CANFD_CLUSTER_DIRECT_TX = 2048;
   const uint16_t HYUNDAI_PARAM_CANFD_BLINKER_KICK = 32768;
 
@@ -39,6 +40,8 @@ static void hyundai_common_init(uint16_t param) {
   safety_setup.hyundai_alt_limits_2 = GET_FLAG(param, HYUNDAI_PARAM_ALT_LIMITS_2);
   safety_setup.hyundai_canfd_cluster_direct_tx = GET_FLAG(param, HYUNDAI_PARAM_CANFD_CLUSTER_DIRECT_TX);
   safety_setup.hyundai_canfd_blinker_kick = GET_FLAG(param, HYUNDAI_PARAM_CANFD_BLINKER_KICK);
+  safety_setup.hyundai_canfd_navi_intercept = GET_FLAG(param, HYUNDAI_PARAM_CANFD_NAVI_INTERCEPT) &&
+                                              safety_setup.hyundai_camera_scc && safety_setup.hyundai_canfd_lka_steer_msg;
 
   safety_setup.hyundai_escc = GET_FLAG(safety_setup.current_safety_param_sp, HYUNDAI_PARAM_SP_ESCC);
   safety_setup.hyundai_longitudinal_main_cruise_toggleable = GET_FLAG(safety_setup.current_safety_param_sp, HYUNDAI_PARAM_SP_LONGITUDINAL_MAIN_CRUISE_TOGGLEABLE);
@@ -59,6 +62,11 @@ static void hyundai_common_init(uint16_t param) {
 #else
   safety_setup.hyundai_longitudinal = false;
 #endif
+
+  // the car drives itself, so it is its own cruise state that counts
+  if (safety_setup.hyundai_canfd_navi_intercept) {
+    safety_setup.hyundai_longitudinal = false;
+  }
 }
 
 static void hyundai_common_cruise_state_check(const bool cruise_engaged) {

@@ -77,6 +77,7 @@ class HyundaiSafetyFlags(IntFlag):
   CANFD_LKA_STEER_MSG_ALT = 128
   FCEV_GAS = 256
   ALT_LIMITS_2 = 512
+  CANFD_NAVI_INTERCEPT = 1024  # the car drives itself, only what the navigation tells the ADAS ECU is replaced
   CANFD_CLUSTER_DIRECT_TX = 2048
   CANFD_BLINKER_KICK = 32768
 
@@ -90,6 +91,10 @@ EV6_ADAS_RADAR_TRACKS = 1
 EV6_ADAS_CORNER_RADAR = 2
 EV6_ADAS_CLUSTER_DIRECT_TX = True
 EV6_ADAS_BLINKER_KICK = True
+
+
+def is_navi_intercept(CP) -> bool:
+  return any(c.safetyParam & HyundaiSafetyFlags.CANFD_NAVI_INTERCEPT for c in CP.safetyConfigs)
 
 
 class HyundaiExtFlags(IntFlag):

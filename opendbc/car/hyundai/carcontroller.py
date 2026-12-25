@@ -5,7 +5,7 @@ from opendbc.car.lateral import apply_driver_steer_torque_limits, common_fault_a
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai import hyundaicanfd, hyundaican
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR, EV6_ADAS_CORNER_RADAR
+from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR, EV6_ADAS_CORNER_RADAR, is_navi_intercept
 from opendbc.car.interfaces import CarControllerBase
 
 from opendbc.sunnypilot.car.hyundai.ccnc import CcncCarController
@@ -78,6 +78,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.packer = CANPacker(dbc_names[Bus.pt])
     self.packer_carrot = CANPacker("hyundai_canfd_generated_carrot")
     self.is_camera_scc_adas = bool((CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and (CP.flags & HyundaiFlags.CANFD_CAMERA_SCC))
+    self.navi_intercept = is_navi_intercept(CP)
     self.enable_corner_radar = (EV6_ADAS_CORNER_RADAR if CP.carFingerprint == CAR.KIA_EV6
                                 else _read_int_param("EnableCornerRadar", 0))
     self.angle_limit_counter = 0
@@ -90,6 +91,14 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.cancel_counter = 0
 
   def update(self, CC, CC_SP, CS, now_nanos):
+    if self.navi_intercept:
+      new_actuators = CC.actuators.as_builder()
+      new_actuators.torque = new_actuators.accel = 0.
+      new_actuators.torqueOutputCan = 0
+      can_sends = hyundaicanfd.create_navi_intercept_messages(self.packer_carrot, self.CAN, self.frame, CS)
+      self.frame += 1
+      return new_actuators, can_sends
+
     EsccCarController.update_escc(self, CS)
     LeadDataCarController.update_lead_data(self, CC_SP)
     MadsCarController.update_mads(self, self.CP, CC, CC_SP, self.frame)

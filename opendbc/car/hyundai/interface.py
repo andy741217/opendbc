@@ -82,12 +82,14 @@ class CarInterface(CarInterfaceBase):
       hda2_param = EV6_ADAS_CANFD_HDA2
       enable_radar_tracks = EV6_ADAS_RADAR_TRACKS
       cluster_direct_tx = EV6_ADAS_CLUSTER_DIRECT_TX
-      blinker_kick = EV6_ADAS_BLINKER_KICK
+      navi_intercept = _param_bool("AdasNaviIntercept")
+      blinker_kick = EV6_ADAS_BLINKER_KICK and not navi_intercept
     else:
       camera_scc = _param_int("HyundaiCameraSCC")
       hda2_param = _param_int("CanfdHDA2") > 0
       enable_radar_tracks = _param_int("EnableRadarTracks")
       cluster_direct_tx = _param_bool("HyundaiCanfdClusterDirectTx")
+      navi_intercept = False
       blinker_kick = _param_bool("CanfdBlinkerKick")
 
     if ret.flags & HyundaiFlags.CANFD:
@@ -182,6 +184,8 @@ class CarInterface(CarInterfaceBase):
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_ALT_BUTTONS.value
       if ret.flags & HyundaiFlags.CANFD_CAMERA_SCC:
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CAMERA_SCC.value
+      if navi_intercept:
+        ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_NAVI_INTERCEPT.value
       if cluster_direct_tx and ret.flags & HyundaiFlags.CANFD_CAMERA_SCC:
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_CLUSTER_DIRECT_TX.value
       if blinker_kick and _kick_compatible(fingerprint, CAN.ECAN, bool(ret.flags & HyundaiFlags.CANFD_CAMERA_SCC)):
@@ -241,6 +245,8 @@ class CarInterface(CarInterfaceBase):
       if camera_scc < 3:
         ret.openpilotLongitudinalControl = True
       elif camera_scc == 3:
+        ret.openpilotLongitudinalControl = False
+      if navi_intercept:
         ret.openpilotLongitudinalControl = False
     elif ret.flags & HyundaiFlags.CANFD and enable_radar_tracks != 0:
       ret.radarUnavailable = False

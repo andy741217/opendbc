@@ -209,7 +209,14 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
   }
 
   // HDA_INFO_4A3: a road class makes the ADAS ECU offer HDA, so it may only be claimed while openpilot is engaged or steers
-  const bool may_claim_road = safety.controls_allowed || safety.controls_allowed_lateral;
+  bool may_claim_road = safety.controls_allowed || safety.controls_allowed_lateral;
+  if (safety_setup.hyundai_canfd_navi_intercept) {
+    // The car's own cruise and steering would act on it: only with its cruise main switch on, and above 45 km/h
+    may_claim_road = safety.acc_main_on && (vehicle_speed_ms(safety.vehicle_speed.values[0]) > 12.5f);
+    if ((msg->addr == 0x4B9U) && !may_claim_road) {
+      tx = false;
+    }
+  }
   if ((msg->addr == 0x4A3U) && ((msg->data[0] & 0x7U) != 0U) && !may_claim_road) {
     tx = false;
   }
@@ -391,6 +398,14 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x16A, 0, 32, .check_relay = false},  // SPAS2
     };
 
+    // The car steers, accelerates and brakes by itself: nothing but what the navigation tells the ADAS ECU can be sent
+    static const CanMsg hyundai_canfd_hda2_navi_intercept_tx_msgs[] = {
+      {0x4A3, 2,  8, .check_relay = true},   // HDA_INFO_4A3
+      {0x4B4, 2,  8, .check_relay = true},   // position
+      {0x4B9, 2,  8, .check_relay = false},  // road segment
+      {0x4BA, 2,  8, .check_relay = false},  // road curvature
+    };
+
     if (safety_setup.hyundai_canfd_alt_buttons) {
       if (ice_gas) {
         SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_alt_buttons_ice_rx_checks, ret);
@@ -404,7 +419,9 @@ static safety_config hyundai_canfd_init(uint16_t param) {
         SET_RX_CHECKS(hyundai_canfd_hda2_camera_scc_long_rx_checks, ret);
       }
     }
-    if (safety_setup.hyundai_canfd_blinker_kick) {
+    if (safety_setup.hyundai_canfd_navi_intercept) {
+      SET_TX_MSGS(hyundai_canfd_hda2_navi_intercept_tx_msgs, ret);
+    } else if (safety_setup.hyundai_canfd_blinker_kick) {
       SET_TX_MSGS(hyundai_canfd_hda2_camera_scc_kick_tx_msgs, ret);
     } else {
       SET_TX_MSGS(hyundai_canfd_hda2_camera_scc_tx_msgs, ret);
