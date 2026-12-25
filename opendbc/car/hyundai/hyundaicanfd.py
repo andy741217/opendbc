@@ -614,10 +614,13 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
           fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
-  if enable_corner_radar > 0 and HDA_CntrlModSta == 0:
+  # 0x4B9 is the navigation's ADASIS road segment. The ADAS ECU offers HDA only on a freeway, so while openpilot drives
+  # it is told road class 1 and form of way 1 (freeway). Otherwise it gets class 2, form 2 as before, also to take HDA back.
+  freeway = CC.enabled and not interlock_active
+  if enable_corner_radar > 0 and (HDA_CntrlModSta == 0 or not freeway):
     if frame % 500 in (10, 20, 30):
-      values = {"BYTE_1": 0, "BYTE_2": 0, "BYTE_3": 0x80, "BYTE_4": 0x8A,
-                "BYTE_5": 0x32, "BYTE_6": 0x30, "BYTE_7": 0x01, "BYTE_8": 0}
+      values = {"BYTE_1": 0, "BYTE_2": 0, "BYTE_3": 0x80, "BYTE_4": 0x89 if freeway else 0x8A,
+                "BYTE_5": 0x31 if freeway else 0x32, "BYTE_6": 0x30, "BYTE_7": 0x01, "BYTE_8": 0}
       ret.append(packer.make_can_msg("NEW_MSG_4B9", CAN.CAM, values))
     elif frame % 500 in (40, 50, 60):
       values = {f"BYTE_{i}": 0xFF for i in range(1, 9)}
