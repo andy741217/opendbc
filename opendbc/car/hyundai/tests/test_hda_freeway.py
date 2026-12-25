@@ -7,8 +7,8 @@ from opendbc.car.hyundai.hyundaicanfd import FREEWAY_TRIAL_FRAMES, create_camera
 
 DBC = "hyundai_canfd_generated_carrot"
 CAR = {0x4A3: "0000000800000000", 0x4B4: "0000000000000000", 0x4B9: "0000808a32300100"}
-GERMANY, KOREA = "4164140940000100", "41649a0940000100"
-SEGMENT, SEGMENT_ON_PATH = "0000808931300100", "0000018931300100"
+GERMANY, USA, KOREA = "416414093e000000", "8146480b3e000000", "41649a093e000000"
+HERE, AHEAD = {"0000808931300100", "0000018931300100"}, {"cc0701a941340000"}
 POSITIONS = {"06000140808ac8ad", "06000940808ac8ad", "06001140808ac8ad", "06001940808ac8ad"}
 
 
@@ -43,10 +43,8 @@ class TestHdaFreeway(unittest.TestCase):
 
   def test_trials_in_turn(self):
     drive = Drive()
-    trials = [{0x4A3: {GERMANY}, 0x4B4: {CAR[0x4B4]}, 0x4B9: {SEGMENT}},
-              {0x4A3: {GERMANY}, 0x4B4: POSITIONS, 0x4B9: {SEGMENT}},
-              {0x4A3: {GERMANY}, 0x4B4: POSITIONS, 0x4B9: {SEGMENT, SEGMENT_ON_PATH}},
-              {0x4A3: {KOREA}, 0x4B4: POSITIONS, 0x4B9: {SEGMENT, SEGMENT_ON_PATH}}]
+    trials = [{0x4A3: {info}, 0x4B4: POSITIONS, 0x4B9: segments}
+              for info, segments in ((GERMANY, HERE), (USA, HERE), (KOREA, HERE), (GERMANY, AHEAD))]
     for trial in trials + trials[:1]:
       self.assertEqual(drive.run(), trial)
       self.assertEqual((drive.counts[0x4A3], drive.counts[0x4B4]), (200, 200))  # 5 Hz, as the car
@@ -56,7 +54,7 @@ class TestHdaFreeway(unittest.TestCase):
     drive.run(frames=FREEWAY_TRIAL_FRAMES + 1000)
     for enabled in (True, False, True):
       sent = drive.run(enabled=enabled, hda=2, frames=3 * FREEWAY_TRIAL_FRAMES)
-      self.assertEqual((sent[0x4A3], sent[0x4B4]), ({GERMANY}, POSITIONS) if enabled else ({CAR[0x4A3]}, {CAR[0x4B4]}))
+      self.assertEqual((sent[0x4A3], sent[0x4B4]), ({USA}, POSITIONS) if enabled else ({CAR[0x4A3]}, {CAR[0x4B4]}))
       self.assertEqual(sent[0x4B9], set() if enabled else {CAR[0x4B9]})
 
   def test_position_of_the_car_passes_unchanged(self):

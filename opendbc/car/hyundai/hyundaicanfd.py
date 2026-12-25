@@ -562,16 +562,22 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": max(lateral - 0.5, 2.7)})
 
 
-# as recorded from a car with a working navigation on a freeway with a limit of 100 km/h: 41649a0940000100
-HDA_INFO_FREEWAY = {"LinkClass": 1, "Frwinfo": 0, "SpeedUnit": 1, "SPEED_LIMIT": 100, "CountryCode": 410, "MapSource": 1,
-                    "TollExist": 0, "TunnelExist": 1, "NEW_SIGNAL_6": 0x000100}
 # a position as recorded while driving: on path 8 of the map, as the road segments of working navigations. Ours is all zero.
 NAVI_POSITION_ON_PATH = int.from_bytes(bytes.fromhex("06000140808ac8ad"), "little")
-NAVI_PATH = 8
 
-# Which of these the ADAS ECU needs is not known, so one drive tries them in turn and stays at the one where HDA comes on:
-# country (ISO 3166: 276 Germany, ours is a European car, 410 Korea), a position on the path, a segment on the same path
-FREEWAY_TRIALS = ((276, False, False), (276, True, False), (276, True, True), (410, True, True))
+# ADASIS road segments, road class 1 and form of way 1: a freeway. First a reset, then the segment on the path of the position
+SEGMENT_RESET, SEGMENT_HERE = "0000808931300100", "0000018931300100"
+SEGMENT_AHEAD = "cc0701a941340000"  # as recorded, 1996 m ahead
+
+# HDA_INFO_4A3 as recorded from cars of this generation with HDA on differs from what we sent before in byte 5 (0x3e) and in
+# the last three. There HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. What ours needs
+# is not known, so one drive tries these in turn and stays where HDA comes on.
+FREEWAY_TRIALS = (
+  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany, 100 km/h: ours is a European car
+  ("8146480b3e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # a US EV6 with HDA on, 70 mph
+  ("41649a093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Korea, 100 km/h
+  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),
+)
 FREEWAY_TRIAL_FRAMES = 4000  # 40 s
 
 
@@ -640,28 +646,24 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
   # The ADAS ECU offers HDA only on a freeway, which it takes from the navigation. Ours has no map of this country, so while
   # openpilot drives the ADAS ECU is told that it is on one. Otherwise it gets what the car sends, also to take HDA back.
   freeway = CC.enabled and not interlock_active
-  country, on_path, segment_on_path = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
+  hda_info, segments = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
   if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
-    values = copy.copy(CS.hda_info_4a3)
     if freeway:
-      values.update(HDA_INFO_FREEWAY, CountryCode=country)
-    ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, values))
+      ret.append(CanData(0x4A3, bytes.fromhex(hda_info), CAN.CAM))
+    else:
+      ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, CS.hda_info_4a3))
   if frame % 20 == 5 and getattr(CS, "navi_position_4b4", None) is not None:
     position = CS.navi_position_4b4
-    if freeway and on_path:
+    if freeway:
       position = (NAVI_POSITION_ON_PATH | (frame // 20 % 4) << 19).to_bytes(8, "little")
     ret.append(CanData(0x4B4, position, CAN.CAM))
 
-  # the navigation's ADASIS road segment: road class 1 and form of way 1 is a freeway, 2 and 2 is what was sent before
+  # the navigation's ADASIS road segment. Road class 2 and form of way 2 is what was sent before
   if enable_corner_radar > 0 and (HDA_CntrlModSta == 0 or not freeway):
     if frame % 500 in (10, 20, 30):
-      values = {"BYTE_1": 0, "BYTE_2": 0, "BYTE_3": 0x80, "BYTE_4": 0x89 if freeway else 0x8A,
-                "BYTE_5": 0x31 if freeway else 0x32, "BYTE_6": 0x30, "BYTE_7": 0x01, "BYTE_8": 0}
-      if freeway and segment_on_path and frame % 500 != 10:  # after the reset, which is on no path
-        values.update({"BYTE_2": (NAVI_PATH & 0x7) << 5, "BYTE_3": NAVI_PATH >> 3})
-      ret.append(packer.make_can_msg("NEW_MSG_4B9", CAN.CAM, values))
+      segment = segments[frame % 500 // 10 - 1] if freeway else "0000808a32300100"
+      ret.append(CanData(0x4B9, bytes.fromhex(segment), CAN.CAM))
     elif frame % 500 in (40, 50, 60):
-      values = {f"BYTE_{i}": 0xFF for i in range(1, 9)}
-      ret.append(packer.make_can_msg("NEW_MSG_4B9", CAN.CAM, values))
+      ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))
 
   return ret
