@@ -575,7 +575,7 @@ CURVE_GENTLE = "c1078102ca07206c"  # ADASIS curvature as recorded: a radius of s
 # is not known, so one drive tries these in turn and stays where HDA comes on.
 FREEWAY_TRIALS = (
   ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Germany, 100 km/h: ours is a European car
-  ("8146480b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # a US EV6 with HDA on, 70 mph
+  ("4164480b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # USA, 100 km/h
   ("41649a093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Korea, 100 km/h
   ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),
 )
