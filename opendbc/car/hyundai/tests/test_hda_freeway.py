@@ -41,22 +41,23 @@ class Drive:
 
 class TestHdaFreeway(unittest.TestCase):
   def test_the_car_s_own_when_not_driving(self):
-    self.assertEqual(Drive().run(enabled=False), {a: {dat} for a, dat in CAR.items()})
     drive = Drive()
+    self.assertEqual(drive.run(enabled=False), {a: {dat} for a, dat in CAR.items()})
+    self.assertEqual(drive.curves, [])
     drive.CS.brakeHoldActive = True
     self.assertEqual(drive.run(), {a: {dat} for a, dat in CAR.items()})
 
   def test_next_trial_as_cruise_ends(self):
     drive = Drive()
     trials = [{0x4A3: {info}, 0x4B4: POSITIONS, 0x4B9: segments}
-              for info, segments in ((GERMANY, HERE), (USA, HERE), (KOREA, HERE), (GERMANY, AHEAD))]
+              for info, segments in ((GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD), (GERMANY, HERE))]
     for trial in trials + trials[:1]:
       # known already before cruise comes on, from the first message
       self.assertEqual(drive.run(enabled=False, steering=True), trial)
       self.assertEqual(drive.run(frames=250)[0x4A3], trial[0x4A3])  # too short for a trial
       self.assertEqual(drive.run(enabled=False, steering=True), trial)
       self.assertEqual(drive.run(frames=6000), trial)
-      self.assertEqual(drive.curves, ([(2, CURVE)] * 3 + [(2, "ff" * 8)] * 3) * 30 if trial == trials[3] else [])
+      self.assertEqual(sorted(drive.curves), [(2, CURVE)] * 90 + [(2, "ff" * 8)] * 90)
       self.assertEqual((drive.counts[0x4A3], drive.counts[0x4B4]), (300, 300))  # 5 Hz, as the car
 
   def test_not_claimed_while_only_steering_slowly(self):

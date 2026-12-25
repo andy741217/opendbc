@@ -574,10 +574,10 @@ CURVE_GENTLE = "c1078102ca07206c"  # ADASIS curvature as recorded: a radius of s
 # the last three. There HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. What ours needs
 # is not known, so one drive tries these in turn and stays where HDA comes on.
 FREEWAY_TRIALS = (
-  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany, 100 km/h: ours is a European car
-  ("8146480b3e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # a US EV6 with HDA on, 70 mph
-  ("41649a093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Korea, 100 km/h
-  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # with the curvature too
+  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Germany, 100 km/h: ours is a European car
+  ("8146480b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # a US EV6 with HDA on, 70 mph
+  ("41649a093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Korea, 100 km/h
+  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),
 )
 FREEWAY_TRIAL_FRAMES = 300  # 3 s of cruise make a trial
 FREEWAY_MIN_SPEED = 60 / 3.6  # to claim it before cruise is on
@@ -675,7 +675,7 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))
 
   # ADASIS curvature: the cars with HDA on have it all the time, ours never. As theirs, three times and then three times empty
-  if freeway and segments[0] == SEGMENT_AHEAD and frame % 200 in (105, 115, 125, 135, 145, 155):
+  if freeway and frame % 200 in (105, 115, 125, 135, 145, 155):
     ret.append(CanData(0x4BA, bytes.fromhex(CURVE_GENTLE) if frame % 200 < 130 else b"\xff" * 8, CAN.CAM))
 
   return ret
