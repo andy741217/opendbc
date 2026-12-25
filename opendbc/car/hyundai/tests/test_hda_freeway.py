@@ -50,7 +50,7 @@ class TestHdaFreeway(unittest.TestCase):
   def test_next_trial_as_cruise_ends(self):
     drive = Drive()
     trials = [{0x4A3: {info}, 0x4B4: POSITIONS, 0x4B9: segments}
-              for info, segments in ((GERMANY, HERE), (GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD), (UKRAINE, AHEAD))]
+              for info, segments in ((UKRAINE, AHEAD), (GERMANY, HERE), (GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD))]
     for trial in trials + trials[:1]:
       # known already before cruise comes on, from the first message
       self.assertEqual(drive.run(enabled=False, steering=True), trial)
@@ -64,11 +64,11 @@ class TestHdaFreeway(unittest.TestCase):
     drive = Drive()
     drive.CS.out.vEgo = 15.
     self.assertEqual(drive.run(enabled=False, steering=True), {a: {dat} for a, dat in CAR.items()})
-    self.assertEqual(drive.run()[0x4A3], {GERMANY})
+    self.assertEqual(drive.run()[0x4A3], {UKRAINE})
 
   def test_stays_where_hda_came_on(self):
     drive = Drive()
-    for _ in range(2):
+    for _ in range(3):
       drive.run()
       drive.run(enabled=False)
     for _ in range(3):

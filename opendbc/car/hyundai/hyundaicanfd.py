@@ -574,11 +574,11 @@ CURVE_GENTLE = "c1078102ca07206c"  # ADASIS curvature as recorded: a radius of s
 # the last three. There HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. What ours needs
 # is not known, so one drive tries these in turn and stays where HDA comes on.
 FREEWAY_TRIALS = (
-  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany too
+  ("4164240b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Ukraine, 100 km/h
+  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany, 100 km/h: ours is a European car
   ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Germany, 100 km/h: ours is a European car
   ("4164480b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # USA, 100 km/h
   ("41649a093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Korea, 100 km/h
-  ("4164240b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Ukraine, 100 km/h
 )
 FREEWAY_TRIAL_FRAMES = 300  # 3 s of cruise make a trial
 FREEWAY_MIN_SPEED = 60 / 3.6  # to claim it before cruise is on
