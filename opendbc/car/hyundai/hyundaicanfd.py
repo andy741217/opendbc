@@ -568,6 +568,7 @@ NAVI_POSITION_ON_PATH = int.from_bytes(bytes.fromhex("06000140808ac8ad"), "littl
 # ADASIS road segments, road class 1 and form of way 1: a freeway. First a reset, then the segment on the path of the position
 SEGMENT_RESET, SEGMENT_HERE = "0000808931300100", "0000018931300100"
 SEGMENT_AHEAD = "cc0701a941340000"  # as recorded, 1996 m ahead
+CURVE_GENTLE = "c1078102ca07206c"  # ADASIS curvature as recorded: a radius of some 1.8 km 1985 m ahead, next to straight
 
 # HDA_INFO_4A3 as recorded from cars of this generation with HDA on differs from what we sent before in byte 5 (0x3e) and in
 # the last three. There HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. What ours needs
@@ -576,16 +577,22 @@ FREEWAY_TRIALS = (
   ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany, 100 km/h: ours is a European car
   ("8146480b3e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # a US EV6 with HDA on, 70 mph
   ("41649a093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Korea, 100 km/h
-  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),
+  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # with the curvature too
 )
-FREEWAY_TRIAL_FRAMES = 4000  # 40 s
+FREEWAY_TRIAL_FRAMES = 300  # 3 s of cruise make a trial
+FREEWAY_MIN_SPEED = 60 / 3.6  # to claim it before cruise is on
 
 
 def freeway_trial(CS, hda_on, freeway):
-  frames = getattr(CS, "freeway_trial_frames", 0)
-  if freeway and not hda_on:
-    CS.freeway_trial_frames = frames + 1
-  return FREEWAY_TRIALS[frames // FREEWAY_TRIAL_FRAMES % len(FREEWAY_TRIALS)]
+  """In recorded cars HDA came on as cruise did, on a road known as a freeway before. So each time cruise ends the next one is up."""
+  trial, frames, found = getattr(CS, "freeway_trial_state", (0, 0, False))
+  found = found or (freeway and hda_on)
+  if CS.ACCMode in (1, 2):  # of the ADAS ECU itself
+    frames += freeway
+  else:
+    trial, frames = trial + (frames >= FREEWAY_TRIAL_FRAMES and not found), 0
+  CS.freeway_trial_state = trial, frames, found
+  return FREEWAY_TRIALS[trial % len(FREEWAY_TRIALS)]
 
 
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
@@ -645,7 +652,8 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
 
   # The ADAS ECU offers HDA only on a freeway, which it takes from the navigation. Ours has no map of this country, so while
   # openpilot drives the ADAS ECU is told that it is on one. Otherwise it gets what the car sends, also to take HDA back.
-  freeway = CC.enabled and not interlock_active
+  # It has to know before cruise comes on, so steering alone is enough at speed.
+  freeway = (CC.enabled or (CC.latActive and CS.out.vEgo > FREEWAY_MIN_SPEED)) and not interlock_active
   hda_info, segments = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
   if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
     if freeway:
@@ -665,5 +673,9 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       ret.append(CanData(0x4B9, bytes.fromhex(segment), CAN.CAM))
     elif frame % 500 in (40, 50, 60):
       ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))
+
+  # ADASIS curvature: the cars with HDA on have it all the time, ours never. As theirs, three times and then three times empty
+  if freeway and segments[0] == SEGMENT_AHEAD and frame % 200 in (105, 115, 125, 135, 145, 155):
+    ret.append(CanData(0x4BA, bytes.fromhex(CURVE_GENTLE) if frame % 200 < 130 else b"\xff" * 8, CAN.CAM))
 
   return ret

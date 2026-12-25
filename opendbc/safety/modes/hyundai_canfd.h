@@ -208,13 +208,19 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     }
   }
 
-  // HDA_INFO_4A3: a road class makes the ADAS ECU offer HDA, so it may only be claimed while openpilot is engaged
-  if ((msg->addr == 0x4A3U) && ((msg->data[0] & 0x7U) != 0U) && !safety.controls_allowed) {
+  // HDA_INFO_4A3: a road class makes the ADAS ECU offer HDA, so it may only be claimed while openpilot is engaged or steers
+  const bool may_claim_road = safety.controls_allowed || safety.controls_allowed_lateral;
+  if ((msg->addr == 0x4A3U) && ((msg->data[0] & 0x7U) != 0U) && !may_claim_road) {
     tx = false;
   }
 
   // 0x4B4: the same for a position on a path of the map, bits 13 to 18
-  if ((msg->addr == 0x4B4U) && (((msg->data[1] >> 5) | (msg->data[2] & 0x7U)) != 0U) && !safety.controls_allowed) {
+  if ((msg->addr == 0x4B4U) && (((msg->data[1] >> 5) | (msg->data[2] & 0x7U)) != 0U) && !may_claim_road) {
+    tx = false;
+  }
+
+  // 0x4BA: road curvature
+  if ((msg->addr == 0x4BAU) && !may_claim_road) {
     tx = false;
   }
 
@@ -364,6 +370,7 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x4A3, 2,  8, .check_relay = true},   // HDA_INFO_4A3 replacement to the ADAS ECU
       {0x4B4, 2,  8, .check_relay = true},   // navigation position replacement to the ADAS ECU
       {0x4B9, 2,  8, .check_relay = false},  // corner radar request pulses
+      {0x4BA, 2,  8, .check_relay = false},  // road curvature to the ADAS ECU
     };
     static const CanMsg hyundai_canfd_hda2_camera_scc_kick_tx_msgs[] = {
       {0x12A, 0, 16, .check_relay = true},
@@ -377,6 +384,7 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x4A3, 2,  8, .check_relay = true},   // HDA_INFO_4A3 replacement to the ADAS ECU
       {0x4B4, 2,  8, .check_relay = true},   // navigation position replacement to the ADAS ECU
       {0x4B9, 2,  8, .check_relay = false},
+      {0x4BA, 2,  8, .check_relay = false},  // road curvature to the ADAS ECU
       {0x7B1, 0,  8, .check_relay = false},  // CanfdBlinkerKick UDS
       {0x7B1, 1,  8, .check_relay = false},
       {0x165, 0, 24, .check_relay = false},  // SPAS1
