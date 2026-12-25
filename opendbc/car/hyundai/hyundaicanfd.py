@@ -354,13 +354,15 @@ def create_steering_messages_camera_scc(frame, packer, CP, CAN, CC, lat_active, 
   return ret
 
 
-def create_lfahda_cluster_camera_scc(packer, CS, CAN, long_active, lat_active):
+def create_lfahda_cluster_camera_scc(packer, CS, CAN, lat_active):
   if getattr(CS, "lfahda_cluster", None) is None:
     return []
   values = copy.copy(CS.lfahda_cluster)
   rx_counter = values.pop("COUNTER", None)
-  values["HDA_CntrlModSta"] = 2 if long_active else 0
-  values["HDA_LFA_SymSta"] = 2 if lat_active else 0
+  # Test branch: the icons tell the state of the ADAS ECU itself, because the driver cannot see it otherwise and HDA needs its
+  # LFA. The HDA icon is its own. The wheel is green when openpilot steers and its LFA is on, grey when its LFA is off.
+  if lat_active:
+    values["HDA_LFA_SymSta"] = 2 if values["HDA_LFA_SymSta"] != 0 else 1
   return [packer.make_can_msg("LFAHDA_CLUSTER", CAN.ECAN, values, rx_counter=rx_counter)]
 
 

@@ -236,7 +236,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
 
     if self.frame % 5 == 0:
       can_sends.extend(hyundaicanfd.create_lfahda_cluster_camera_scc(
-        self.packer_carrot, CS, self.CAN, bool(CC.longActive), lat_active))
+        self.packer_carrot, CS, self.CAN, lat_active))
 
     if self.CP.openpilotLongitudinalControl:
       if self.frame % 2 == 0:

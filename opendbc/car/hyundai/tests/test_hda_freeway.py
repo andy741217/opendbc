@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace as NS
 
 from opendbc.can import CANPacker, CANParser
-from opendbc.car.hyundai.hyundaicanfd import create_camera_scc_messages
+from opendbc.car.hyundai.hyundaicanfd import create_camera_scc_messages, create_lfahda_cluster_camera_scc
 
 
 CAR_4A3 = "0000000800000000"
@@ -43,6 +43,17 @@ class TestHdaFreeway(unittest.TestCase):
     self.assertEqual(info(enabled=True), {"41649a0940000100"})
     self.assertEqual(info(enabled=False), {CAR_4A3})
     self.assertEqual(info(enabled=True, brake_hold=True), {CAR_4A3})
+
+  def test_icons_tell_the_state_of_the_adas_ecu(self):
+    parser = CANParser("hyundai_canfd_generated_carrot", [("LFAHDA_CLUSTER", 0)], 0)
+    packer = CANPacker("hyundai_canfd_generated_carrot")
+    state = dict(parser.vl["LFAHDA_CLUSTER"])
+    for steering, lfa, icon in ((False, 0, 0), (False, 1, 1), (True, 0, 1), (True, 1, 2), (True, 2, 2)):
+      for hda in (0, 1, 2):
+        CS = NS(lfahda_cluster=state | {"HDA_LFA_SymSta": lfa, "HDA_CntrlModSta": hda})
+        msg, = create_lfahda_cluster_camera_scc(packer, CS, NS(ECAN=0), steering)
+        sent = int.from_bytes(msg[1], "little")
+        self.assertEqual((sent >> 47 & 3, sent >> 30 & 3), (icon, hda), (steering, lfa))
 
 
 if __name__ == "__main__":
