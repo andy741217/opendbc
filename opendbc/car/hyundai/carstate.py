@@ -30,6 +30,20 @@ BUTTONS_DICT = {Buttons.RES_ACCEL: ButtonType.accelCruise, Buttons.SET_DECEL: Bu
                 Buttons.GAP_DIST: ButtonType.gapAdjustCruise, Buttons.CANCEL: ButtonType.cancel}
 
 
+class NaviCANParser(CANParser):
+  """Keeps the navigation's position as it came: the DBC does not know all of its bits, and the ADAS ECU gets it from us."""
+  navi_position: bytes | None = None
+
+  def update(self, strings, sendcan: bool = False):
+    updated = super().update(strings, sendcan)
+    if 0x4B4 in updated:
+      for entry in strings if isinstance(strings[0], list | tuple) else [strings]:
+        for address, dat, src in entry[1]:
+          if address == 0x4B4 and src == self.bus:
+            self.navi_position = bytes(dat)
+    return updated
+
+
 class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
   def __init__(self, CP, CP_SP):
     CarStateBase.__init__(self, CP, CP_SP)
@@ -91,6 +105,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.cam_0x362 = None
     self.cruise_buttons_msg = None
     self.hda_info_4a3 = None
+    self.navi_position_4b4 = None  # raw
     self.MainMode_ACC = False
     self.ACCMode = 0
     self.LFA_ICON = 0
@@ -107,6 +122,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         self.cruise_buttons_msg = copy.copy(carrot_pt.vl["CRUISE_BUTTONS"])
       if 0x4A3 in carrot_pt.seen_addresses:
         self.hda_info_4a3 = copy.copy(carrot_pt.vl["HDA_INFO_4A3"])
+      self.navi_position_4b4 = carrot_pt.navi_position
       if 0x2AF in carrot_pt.seen_addresses:
         self.steer_touch_2af = copy.copy(carrot_pt.vl["STEER_TOUCH_2AF"])
     if carrot_cam is not None:
@@ -407,14 +423,14 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
       # (RPM/counter/checksum fields use the Carrot names expected by the controller).
       pt_msgs = [
         ("MDPS", 100), ("TCS", 50), ("CRUISE_BUTTONS", 50), ("CRUISE_BUTTONS_ALT", 50),
-        ("HDA_INFO_4A3", float("nan")),
+        ("HDA_INFO_4A3", float("nan")), ("NEW_MSG_4B4", float("nan")),
       ]
       cam_msgs = [
         ("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20),
         ("ADRV_0x1ea", 20), ("ADRV_0x200", 20), ("ADRV_0x160", 50),
         ("ADRV_0x345", 5), ("ADRV_0x1da", 1),
       ]
-      parsers[CARROT_PT_KEY] = CANParser(CARROT_CANFD_DBC, pt_msgs, CAN.ECAN)
+      parsers[CARROT_PT_KEY] = NaviCANParser(CARROT_CANFD_DBC, pt_msgs, CAN.ECAN)
       parsers[CARROT_CAM_KEY] = CANParser(CARROT_CANFD_DBC, cam_msgs, CAN.CAM)
     return parsers
 
