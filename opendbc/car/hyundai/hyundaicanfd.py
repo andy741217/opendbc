@@ -565,35 +565,34 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
 # a position as recorded while driving: on path 8 of the map, as the road segments of working navigations. Ours is all zero.
 NAVI_POSITION_ON_PATH = int.from_bytes(bytes.fromhex("06000140808ac8ad"), "little")
 
-# ADASIS road segments, road class 1 and form of way 1: a freeway. First a reset, then the segment on the path of the position
-SEGMENT_RESET, SEGMENT_HERE = "0000808931300100", "0000018931300100"
-SEGMENT_AHEAD = "cc0701a941340000"  # as recorded, 1996 m ahead
+# ADASIS road segments, road class 1 and form of way 1: a freeway. A reset, the segment here on the path of the position, and
+# one as recorded, 1996 m ahead
+SEGMENTS_FREEWAY = ("0000808931300100", "0000018931300100", "cc0701a941340000")
 CURVE_GENTLE = "c1078102ca07206c"  # ADASIS curvature as recorded: a radius of some 1.8 km 1985 m ahead, next to straight
 
-# HDA_INFO_4A3 as recorded from cars of this generation with HDA on differs from what we sent before in byte 5 (0x3e) and in
-# the last three. There HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. What ours needs
-# is not known, so one drive tries these in turn and stays where HDA comes on.
-FREEWAY_TRIALS = (
-  ("4164240b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Ukraine, 100 km/h
-  ("416414093e000000", (SEGMENT_RESET, SEGMENT_HERE, SEGMENT_HERE)),  # Germany, 100 km/h: ours is a European car
-  ("416414093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Germany, 100 km/h: ours is a European car
-  ("4164480b3e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # USA, 100 km/h
-  ("41649a093e000000", (SEGMENT_AHEAD, SEGMENT_AHEAD, SEGMENT_AHEAD)),  # Korea, 100 km/h
-)
-FREEWAY_TRIAL_FRAMES = 300  # 3 s of cruise make a trial
+# HDA_INFO_4A3 as recorded from cars of this generation with HDA on: 100 km/h on a freeway, and the country in ISO 3166. There
+# HDA comes on 0.1 s after cruise with a road class of 1, and goes 0.1 s after that ends. Whether ours, a European one, wants
+# a certain country is not known, so one drive tries them in turn and stays where HDA comes on.
+FREEWAY_COUNTRIES = (804, 276, 616, 440, 428, 233, 203, 703, 348, 642, 498, 100, 528, 56, 442, 40, 756, 438, 578, 752, 208, 246, 352, 250, 492,
+                     380, 724, 20, 620, 826, 372, 705, 191, 688, 70, 499, 807, 8, 300, 196, 470, 792, 112, 643, 410)
+FREEWAY_TRIAL_FRAMES = 300  # 3 s each while cruise is on
 FREEWAY_MIN_SPEED = 60 / 3.6  # to claim it before cruise is on
 
 
+def freeway_info(country):
+  return (1 | 1 << 6 | 100 << 8 | country << 16 | 1 << 27 | 0x3E << 32).to_bytes(8, "little")
+
+
 def freeway_trial(CS, hda_on, freeway):
-  """In recorded cars HDA came on as cruise did, on a road known as a freeway before. So each time cruise ends the next one is up."""
+  """In recorded cars HDA came on as cruise did, on a road known as a freeway before. So each cruise begins with a new country."""
   trial, frames, found = getattr(CS, "freeway_trial_state", (0, 0, False))
   found = found or (freeway and hda_on)
   if CS.ACCMode in (1, 2):  # of the ADAS ECU itself
     frames += freeway
-  else:
-    trial, frames = trial + (frames >= FREEWAY_TRIAL_FRAMES and not found), 0
+  if not found and (frames >= FREEWAY_TRIAL_FRAMES or (frames > 0 and CS.ACCMode not in (1, 2))):
+    trial, frames = trial + 1, 0
   CS.freeway_trial_state = trial, frames, found
-  return FREEWAY_TRIALS[trial % len(FREEWAY_TRIALS)]
+  return FREEWAY_COUNTRIES[trial % len(FREEWAY_COUNTRIES)]
 
 
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
@@ -655,10 +654,10 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
   # openpilot drives the ADAS ECU is told that it is on one. Otherwise it gets what the car sends, also to take HDA back.
   # It has to know before cruise comes on, so steering alone is enough at speed.
   freeway = (CC.enabled or (CC.latActive and CS.out.vEgo > FREEWAY_MIN_SPEED)) and not interlock_active
-  hda_info, segments = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
+  country = freeway_trial(CS, HDA_CntrlModSta != 0, freeway)
   if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
     if freeway:
-      ret.append(CanData(0x4A3, bytes.fromhex(hda_info), CAN.CAM))
+      ret.append(CanData(0x4A3, freeway_info(country), CAN.CAM))
     else:
       ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, CS.hda_info_4a3))
   if frame % 20 == 5 and getattr(CS, "navi_position_4b4", None) is not None:
@@ -670,7 +669,7 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
   # the navigation's ADASIS road segment. Road class 2 and form of way 2 is what was sent before
   if enable_corner_radar > 0 and (HDA_CntrlModSta == 0 or not freeway):
     if frame % 500 in (10, 20, 30):
-      segment = segments[frame % 500 // 10 - 1] if freeway else "0000808a32300100"
+      segment = SEGMENTS_FREEWAY[frame % 500 // 10 - 1] if freeway else "0000808a32300100"
       ret.append(CanData(0x4B9, bytes.fromhex(segment), CAN.CAM))
     elif frame % 500 in (40, 50, 60):
       ret.append(CanData(0x4B9, b"\xff" * 8, CAN.CAM))

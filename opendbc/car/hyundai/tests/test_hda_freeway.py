@@ -3,13 +3,13 @@ from types import SimpleNamespace as NS
 
 from opendbc.can import CANPacker, CANParser
 from opendbc.car.hyundai.carstate import NaviCANParser
-from opendbc.car.hyundai.hyundaicanfd import create_camera_scc_messages, create_lfahda_cluster_camera_scc
+from opendbc.car.hyundai.hyundaicanfd import FREEWAY_COUNTRIES, create_camera_scc_messages, create_lfahda_cluster_camera_scc, freeway_info
 
 DBC = "hyundai_canfd_generated_carrot"
 CAR = {0x4A3: "0000000800000000", 0x4B4: "0000000000000000", 0x4B9: "0000808a32300100"}
 CURVE = "c1078102ca07206c"
-GERMANY, USA, KOREA, UKRAINE = "416414093e000000", "4164480b3e000000", "41649a093e000000", "4164240b3e000000"
-HERE, AHEAD = {"0000808931300100", "0000018931300100"}, {"cc0701a941340000"}
+UKRAINE, GERMANY, POLAND = "4164240b3e000000", "416414093e000000", "4164680a3e000000"
+SEGMENTS = {"0000808931300100", "0000018931300100", "cc0701a941340000"}
 POSITIONS = {"06000140808ac8ad", "06000940808ac8ad", "06001140808ac8ad", "06001940808ac8ad"}
 
 
@@ -47,33 +47,37 @@ class TestHdaFreeway(unittest.TestCase):
     drive.CS.brakeHoldActive = True
     self.assertEqual(drive.run(), {a: {dat} for a, dat in CAR.items()})
 
-  def test_next_trial_as_cruise_ends(self):
+  def test_countries_in_turn(self):
     drive = Drive()
-    trials = [{0x4A3: {info}, 0x4B4: POSITIONS, 0x4B9: segments}
-              for info, segments in ((UKRAINE, AHEAD), (GERMANY, HERE), (GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD))]
-    for trial in trials + trials[:1]:
-      # known already before cruise comes on, from the first message
-      self.assertEqual(drive.run(enabled=False, steering=True), trial)
-      self.assertEqual(drive.run(frames=250)[0x4A3], trial[0x4A3])  # too short for a trial
-      self.assertEqual(drive.run(enabled=False, steering=True), trial)
-      self.assertEqual(drive.run(frames=6000), trial)
-      self.assertEqual(sorted(drive.curves), [(2, CURVE)] * 90 + [(2, "ff" * 8)] * 90)
-      self.assertEqual((drive.counts[0x4A3], drive.counts[0x4B4]), (300, 300))  # 5 Hz, as the car
+    # known already before cruise comes on, and the same as long as it is not
+    self.assertEqual(drive.run(enabled=False, steering=True, frames=6000), {0x4A3: {UKRAINE}, 0x4B4: POSITIONS, 0x4B9: SEGMENTS})
+    self.assertEqual(sorted(drive.curves), [(2, CURVE)] * 90 + [(2, "ff" * 8)] * 90)
+    self.assertEqual((drive.counts[0x4A3], drive.counts[0x4B4]), (300, 300))  # 5 Hz, as the car
+    self.assertEqual(drive.run(frames=200)[0x4A3], {UKRAINE})
+    self.assertEqual(drive.run(enabled=False, steering=True)[0x4A3], {GERMANY})  # the next cruise begins with another one
+    self.assertEqual(drive.run(frames=280)[0x4A3], {GERMANY})
+    self.assertEqual(drive.run(frames=300)[0x4A3], {GERMANY, POLAND})
+    self.assertEqual(len(drive.run(frames=len(FREEWAY_COUNTRIES) * 300)[0x4A3]), len(FREEWAY_COUNTRIES))
+
+  def test_countries(self):
+    self.assertEqual(len(set(FREEWAY_COUNTRIES)), len(FREEWAY_COUNTRIES))
+    self.assertNotIn(840, FREEWAY_COUNTRIES)
+    self.assertEqual([freeway_info(c).hex() for c in (804, 276, 616)], [UKRAINE, GERMANY, POLAND])
+    # but for the country, as recorded
+    self.assertEqual(freeway_info(124).hex(), "41647c083e000000")
 
   def test_not_claimed_while_only_steering_slowly(self):
     drive = Drive()
     drive.CS.out.vEgo = 15.
     self.assertEqual(drive.run(enabled=False, steering=True), {a: {dat} for a, dat in CAR.items()})
-    self.assertEqual(drive.run()[0x4A3], {UKRAINE})
+    self.assertEqual(drive.run(frames=280)[0x4A3], {UKRAINE})
 
   def test_stays_where_hda_came_on(self):
     drive = Drive()
-    for _ in range(3):
-      drive.run()
-      drive.run(enabled=False)
+    drive.run(frames=400)
     for _ in range(3):
       sent = drive.run(hda=2)
-      self.assertEqual((sent[0x4A3], sent[0x4B4], sent[0x4B9]), ({USA}, POSITIONS, set()))
+      self.assertEqual((sent[0x4A3], sent[0x4B4], sent[0x4B9]), ({GERMANY}, POSITIONS, set()))
       self.assertEqual(drive.run(enabled=False), {a: {dat} for a, dat in CAR.items()})
 
   def test_position_of_the_car_passes_unchanged(self):
