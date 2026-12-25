@@ -559,6 +559,11 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": max(lateral - 0.5, 2.7)})
 
 
+# as recorded from a car with a working navigation on a freeway with a limit of 100 km/h: 41649a0940000100
+HDA_INFO_FREEWAY = {"LinkClass": 1, "Frwinfo": 0, "SpeedUnit": 1, "SPEED_LIMIT": 100, "CountryCode": 410, "MapSource": 1,
+                    "TollExist": 0, "TunnelExist": 1, "NEW_SIGNAL_6": 0x000100}
+
+
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
                                stopping, now_nanos=None):
   ret = []
@@ -614,9 +619,16 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
           fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
-  # 0x4B9 is the navigation's ADASIS road segment. The ADAS ECU offers HDA only on a freeway, so while openpilot drives
-  # it is told road class 1 and form of way 1 (freeway). Otherwise it gets class 2, form 2 as before, also to take HDA back.
+  # The ADAS ECU offers HDA only on a freeway, which it takes from the navigation. Ours has no map of this country, so while
+  # openpilot drives the ADAS ECU is told that it is on one. Otherwise it gets what the car sends, also to take HDA back.
   freeway = CC.enabled and not interlock_active
+  if frame % 20 == 0 and getattr(CS, "hda_info_4a3", None) is not None:
+    values = copy.copy(CS.hda_info_4a3)
+    if freeway:
+      values.update(HDA_INFO_FREEWAY)
+    ret.append(packer.make_can_msg("HDA_INFO_4A3", CAN.CAM, values))
+
+  # the navigation's ADASIS road segment: road class 1 and form of way 1 is a freeway, 2 and 2 is what was sent before
   if enable_corner_radar > 0 and (HDA_CntrlModSta == 0 or not freeway):
     if frame % 500 in (10, 20, 30):
       values = {"BYTE_1": 0, "BYTE_2": 0, "BYTE_3": 0x80, "BYTE_4": 0x89 if freeway else 0x8A,

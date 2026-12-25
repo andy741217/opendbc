@@ -208,6 +208,11 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     }
   }
 
+  // HDA_INFO_4A3: a road class makes the ADAS ECU offer HDA, so it may only be claimed while openpilot is engaged
+  if ((msg->addr == 0x4A3U) && ((msg->data[0] & 0x7U) != 0U) && !safety.controls_allowed) {
+    tx = false;
+  }
+
   // Carrot CanfdBlinkerKick: APRK UDS request (0x7B1) only when the harness/params requested it.
   if (msg->addr == 0x7B1U) {
     if (!safety_setup.hyundai_canfd_blinker_kick) {
@@ -351,6 +356,7 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x1CF, 2,  8, .check_relay = true},   // CRUISE_BUTTONS to camera bus
       {0x175, 2, 24, .check_relay = true},   // TCS feedback to camera bus
       {0xEA,  2, 24, .check_relay = true},   // MDPS feedback to camera bus
+      {0x4A3, 2,  8, .check_relay = true},   // HDA_INFO_4A3 replacement to the ADAS ECU
       {0x4B9, 2,  8, .check_relay = false},  // corner radar request pulses
     };
     static const CanMsg hyundai_canfd_hda2_camera_scc_kick_tx_msgs[] = {
@@ -362,6 +368,7 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x1CF, 2,  8, .check_relay = true},
       {0x175, 2, 24, .check_relay = true},
       {0xEA,  2, 24, .check_relay = true},
+      {0x4A3, 2,  8, .check_relay = true},   // HDA_INFO_4A3 replacement to the ADAS ECU
       {0x4B9, 2,  8, .check_relay = false},
       {0x7B1, 0,  8, .check_relay = false},  // CanfdBlinkerKick UDS
       {0x7B1, 1,  8, .check_relay = false},

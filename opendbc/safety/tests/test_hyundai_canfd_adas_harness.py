@@ -60,6 +60,16 @@ class TestHyundaiCanfdADASHarness(common.SafetyTestBase):
     self.assertEqual(self.safety.safety_fwd_hook(2, 0x160), 0)
     self.assertEqual(self.safety.safety_fwd_hook(0, 0x35), 2)
 
+  def test_freeway_only_while_engaged(self):
+    car, freeway = bytes.fromhex("0000000800000000"), bytes.fromhex("41649a0940000100")
+    for engaged in (True, False):
+      self.safety.set_controls_allowed(engaged)
+      self.assertTrue(self._tx(libsafety_py.make_CANPacket(0x4A3, 2, car)))
+      self.assertEqual(self._tx(libsafety_py.make_CANPacket(0x4A3, 2, freeway)), engaged)
+      self.assertFalse(self._tx(libsafety_py.make_CANPacket(0x4A3, 0, car)))  # never to the car itself
+    self.assertEqual(self.safety.safety_fwd_hook(0, 0x4A3), -1)
+    self.assertEqual(self.safety.safety_fwd_hook(2, 0x160), 0)  # AEB
+
   def test_blinker_kick_allowlist(self):
     self.assertTrue(self._tx(libsafety_py.make_CANPacket(0x7B1, 0, bytes([0x02, 0x10, 0x03, 0, 0, 0, 0, 0]))))
     self.assertTrue(self._tx(libsafety_py.make_CANPacket(0x7B1, 1, bytes([0x02, 0x10, 0x01, 0, 0, 0, 0, 0]))))

@@ -90,6 +90,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.cam_0x2a4 = None
     self.cam_0x362 = None
     self.cruise_buttons_msg = None
+    self.hda_info_4a3 = None
     self.MainMode_ACC = False
     self.ACCMode = 0
     self.LFA_ICON = 0
@@ -104,6 +105,8 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         self.tcs = copy.copy(carrot_pt.vl["TCS"])
       if 0x1CF in carrot_pt.seen_addresses:
         self.cruise_buttons_msg = copy.copy(carrot_pt.vl["CRUISE_BUTTONS"])
+      if 0x4A3 in carrot_pt.seen_addresses:
+        self.hda_info_4a3 = copy.copy(carrot_pt.vl["HDA_INFO_4A3"])
       if 0x2AF in carrot_pt.seen_addresses:
         self.steer_touch_2af = copy.copy(carrot_pt.vl["STEER_TOUCH_2AF"])
     if carrot_cam is not None:
@@ -404,6 +407,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
       # (RPM/counter/checksum fields use the Carrot names expected by the controller).
       pt_msgs = [
         ("MDPS", 100), ("TCS", 50), ("CRUISE_BUTTONS", 50), ("CRUISE_BUTTONS_ALT", 50),
+        ("HDA_INFO_4A3", float("nan")),
       ]
       cam_msgs = [
         ("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20),
