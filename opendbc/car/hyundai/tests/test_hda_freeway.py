@@ -8,7 +8,7 @@ from opendbc.car.hyundai.hyundaicanfd import create_camera_scc_messages, create_
 DBC = "hyundai_canfd_generated_carrot"
 CAR = {0x4A3: "0000000800000000", 0x4B4: "0000000000000000", 0x4B9: "0000808a32300100"}
 CURVE = "c1078102ca07206c"
-GERMANY, USA, KOREA = "416414093e000000", "4164480b3e000000", "41649a093e000000"
+GERMANY, USA, KOREA, UKRAINE = "416414093e000000", "4164480b3e000000", "41649a093e000000", "4164240b3e000000"
 HERE, AHEAD = {"0000808931300100", "0000018931300100"}, {"cc0701a941340000"}
 POSITIONS = {"06000140808ac8ad", "06000940808ac8ad", "06001140808ac8ad", "06001940808ac8ad"}
 
@@ -50,7 +50,7 @@ class TestHdaFreeway(unittest.TestCase):
   def test_next_trial_as_cruise_ends(self):
     drive = Drive()
     trials = [{0x4A3: {info}, 0x4B4: POSITIONS, 0x4B9: segments}
-              for info, segments in ((GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD), (GERMANY, HERE))]
+              for info, segments in ((GERMANY, HERE), (GERMANY, AHEAD), (USA, AHEAD), (KOREA, AHEAD), (UKRAINE, AHEAD))]
     for trial in trials + trials[:1]:
       # known already before cruise comes on, from the first message
       self.assertEqual(drive.run(enabled=False, steering=True), trial)
@@ -68,8 +68,9 @@ class TestHdaFreeway(unittest.TestCase):
 
   def test_stays_where_hda_came_on(self):
     drive = Drive()
-    drive.run()
-    drive.run(enabled=False)
+    for _ in range(2):
+      drive.run()
+      drive.run(enabled=False)
     for _ in range(3):
       sent = drive.run(hda=2)
       self.assertEqual((sent[0x4A3], sent[0x4B4], sent[0x4B9]), ({USA}, POSITIONS, set()))
