@@ -367,6 +367,9 @@ static safety_config hyundai_canfd_init(uint16_t param) {
       {0x7B1, 1,  8, .check_relay = false},
       {0x165, 0, 24, .check_relay = false},  // SPAS1
       {0x16A, 0, 32, .check_relay = false},  // SPAS2
+      {0x4CC, 0,  8, .check_relay = false},  // cluster navigation page: turn, display only
+      {0x640, 0,  8, .check_relay = false},  // cluster navigation page: bar
+      {0x4E8, 0,  8, .check_relay = false},  // cluster navigation page: destination
     };
 
     if (safety_setup.hyundai_canfd_alt_buttons) {

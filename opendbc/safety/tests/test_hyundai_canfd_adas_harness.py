@@ -67,6 +67,15 @@ class TestHyundaiCanfdADASHarness(common.SafetyTestBase):
     self.assertTrue(self._tx(libsafety_py.make_CANPacket(0x16A, 0, bytes(32))))
     self.assertFalse(self._tx(libsafety_py.make_CANPacket(0x7B1, 0, bytes([0x02, 0x10, 0x02, 0, 0, 0, 0, 0]))))
 
+  def test_cluster_navigation(self):
+    for address in (0x4CC, 0x640, 0x4E8):
+      self.assertTrue(self._tx(libsafety_py.make_CANPacket(address, 0, bytes(8))))
+      self.assertFalse(self._tx(libsafety_py.make_CANPacket(address, 1, bytes(8))))
+      self.assertFalse(self._tx(libsafety_py.make_CANPacket(address, 2, bytes(8))))
+      self.assertFalse(self._tx(libsafety_py.make_CANPacket(address, 0, bytes(16))))
+    self.assertFalse(self._tx(libsafety_py.make_CANPacket(0x0C7, 0, bytes(8))))  # battery heater, never
+    self.assertFalse(self._tx(libsafety_py.make_CANPacket(0x4D8, 0, bytes(8))))  # the head unit's own state
+
   def test_rx_checks_cover_harness_buses(self):
     self.assertEqual(self.safety.get_rx_checks_len(), 6)
 
