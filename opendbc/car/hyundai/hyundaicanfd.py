@@ -394,8 +394,68 @@ def fill_cluster_lead(values, lead):
   values["HUD_LEAD_INFO"] = 1 if rel_speed > 0.3 else 2
 
 
+class ClusterLamps:
+  """Two lamps that the ADAS ECU of the EV6 leaves dark while openpilot drives, after Carrot. Display only.
+
+  nav, the letters NAV over km/h (NSCCOper): 1 white with a route or a known speed limit, 2 green while one of them holds the speed.
+  lane_change, the icon between the steering wheel and the lane (HDA_MODE2): 1 grey while we steer, 2 green while a lane change is possible.
+  """
+  MIN_SPEED = 20 * 0.44704  # m/s, LANE_CHANGE_SPEED_MIN of the desire helper
+  NAV_HOLD = 1.5            # s that NAV stays green
+  ON, OFF = 0.5, 1.5        # s that the lane change icon waits before it turns green, and grey again
+
+  def __init__(self):
+    self.nav = self.lane_change = 0
+    self.nav_until = 0.0
+    self.green, self.since = False, None
+
+  @classmethod
+  def lane_change_possible(cls, CS, model):
+    if model.meta.laneChangeState in ("laneChangeStarting", "laneChangeFinishing"):
+      return True
+    if not getattr(CS, "lane_change_enabled", True) or CS.out.vEgo < cls.MIN_SPEED or len(model.laneLineProbs) != 4:
+      return False
+    # A lane on that side: its near and its far line are seen, and nobody is in the blind spot
+    left, near_left, near_right, right = model.laneLineProbs
+    return bool((min(left, near_left) > 0.5 and not CS.out.leftBlindspot) or (min(right, near_right) > 0.5 and not CS.out.rightBlindspot))
+
+  def update(self, CS, CC, now):
+    ready, holding = getattr(CS, "cluster_nav", (False, False))
+    if not (CC.enabled and CC.longActive and CS.out.canValid):
+      self.nav, self.nav_until = 0, 0.0
+    else:
+      if holding:
+        self.nav_until = now + self.NAV_HOLD
+      self.nav = 2 if now < self.nav_until else int(ready)
+
+    if not CC.latActive or not CS.out.canValid or CS.out.steerFaultTemporary or CS.out.steerFaultPermanent:
+      self.lane_change, self.green, self.since = 0, False, None
+      return
+    model = getattr(CS, "modelV2", None)
+    possible = model is not None and self.lane_change_possible(CS, model)
+    if possible == self.green:
+      self.since = None
+    elif self.since is None:
+      self.since = now
+    elif now - self.since >= (self.ON if possible else self.OFF):
+      self.green, self.since = possible, None
+    self.lane_change = 2 if self.green else 1
+
+
+def fill_cluster_nav(values, lamp):
+  """Only a dark lamp: the ready, active and error states of the ECU stay"""
+  if lamp and values["ACCMode"] in (1, 2) and values["NSCCOper"] == 0:
+    values.update(NSCCOper=lamp, NSCCOnOff=2)
+
+
+def fill_cluster_lane_change(values, lamp):
+  """Only a dark lamp without a message: the states, faults and messages of the ECU stay"""
+  if lamp and values["HDA_MODE2"] == 0 and values["AUTOLANECHANGE_MSG"] == 0:
+    values["HDA_MODE2"] = lamp
+
+
 def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopping, gas_override, set_speed,
-                            hud_control, CS, tuning=None, stop_controller=None, lead=None):
+                            hud_control, CS, tuning=None, stop_controller=None, lead=None, nav_lamp=0):
   if getattr(CS, "scc_control", None) is None:
     return None, accel_value_last
   interlock_active = bool(getattr(CS, "brakeHoldActive", False) or getattr(CS, "parkingBrake", False))
@@ -445,6 +505,7 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
     "AccelLimitBandLower": 0.0,
   })
   fill_cluster_lead(values, lead)
+  fill_cluster_nav(values, nav_lamp)
   msg = packer.make_can_msg("SCC_CONTROL", CAN.ECAN, values, rx_counter=rx_counter)
   return msg, values["aReqValue"]
 
@@ -560,7 +621,7 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
 
 
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
-                               stopping, now_nanos=None):
+                               stopping, now_nanos=None, lane_change_lamp=0):
   ret = []
   interlock_active = bool(getattr(CS, "brakeHoldActive", False) or getattr(CS, "parkingBrake", False))
   HDA_CntrlModSta = 0
@@ -612,6 +673,7 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
           if lock is None:
             lock = CS.ev6_cluster_lock = {}
           fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
+      fill_cluster_lane_change(values, lane_change_lamp)
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
   if enable_corner_radar > 0 and HDA_CntrlModSta == 0:

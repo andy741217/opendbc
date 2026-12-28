@@ -4,7 +4,8 @@ from types import SimpleNamespace
 
 from opendbc.car import gen_empty_fingerprint, structs
 from opendbc.car.hyundai import interface, radar_interface as hri, rear_scan as rs
-from opendbc.car.hyundai.hyundaicanfd import CanBus, fill_cluster_lead, fill_ev6_cluster_corner_targets
+from opendbc.car.hyundai.hyundaicanfd import (CanBus, ClusterLamps, create_acc_control_scc2, create_camera_scc_messages, fill_cluster_lead,
+                                              fill_ev6_cluster_corner_targets)
 from opendbc.car.hyundai.interface import CarInterface
 from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
 from opendbc.can import CANPacker, CANParser
@@ -73,6 +74,64 @@ class TestEV6ADASHarness(unittest.TestCase):
       values = dict(start)
       fill_cluster_lead(values, lead)
       self.assertEqual(values, start)
+
+  def lamps(self, nav=(False, False), probs=(.9, .9, .9, .9), state="off", seconds=3.0, lamps=None, enabled=True, **out):
+    out = {**dict(vEgo=15.0, canValid=True, steerFaultTemporary=False, steerFaultPermanent=False, leftBlindspot=False, rightBlindspot=False), **out}
+    CS = SimpleNamespace(out=SimpleNamespace(**out), cluster_nav=nav, modelV2=SimpleNamespace(laneLineProbs=probs, meta=SimpleNamespace(laneChangeState=state)))
+    lamps = lamps or ClusterLamps()
+    self.now = getattr(self, "now", 0.0)
+    for _ in range(round(seconds / 0.05)):
+      self.now += 0.05
+      lamps.update(CS, SimpleNamespace(enabled=enabled, longActive=enabled, latActive=enabled), self.now)
+    return lamps.nav, lamps.lane_change
+
+  def test_cluster_lamps(self):
+    self.assertEqual(self.lamps(), (0, 2))
+    self.assertEqual(self.lamps(nav=(True, False)), (1, 2))
+    self.assertEqual(self.lamps(nav=(True, True)), (2, 2))
+    self.assertEqual(self.lamps(nav=(True, True), enabled=False), (0, 0))
+    self.assertEqual(self.lamps(canValid=False), (0, 0))
+    self.assertEqual(self.lamps(steerFaultTemporary=True), (0, 0))
+    self.assertEqual(self.lamps(vEgo=8.0), (0, 1))
+    self.assertEqual(self.lamps(probs=(.1, .9, .9, .1)), (0, 1))
+    self.assertEqual(self.lamps(probs=(.9, .9, .9, .1), leftBlindspot=True), (0, 1))
+    self.assertEqual(self.lamps(probs=(.9, .9, .9, .1), rightBlindspot=True), (0, 2))
+    self.assertEqual(self.lamps(probs=(.1, .1, .1, .1), state="laneChangeStarting"), (0, 2))
+    # no flicker, but off at once
+    lamps = ClusterLamps()
+    self.assertEqual(self.lamps(nav=(True, True), lamps=lamps), (2, 2))
+    self.assertEqual(self.lamps(nav=(True, False), vEgo=8.0, seconds=1.0, lamps=lamps), (2, 2))
+    self.assertEqual(self.lamps(nav=(True, False), vEgo=8.0, lamps=lamps), (1, 1))
+    self.assertEqual(self.lamps(enabled=False, seconds=0.05, lamps=lamps), (0, 0))
+
+  def test_cluster_lamps_fill_only_dark_ones(self):
+    dbc = "hyundai_canfd_generated_carrot"
+    packer, CAN, hud = CANPacker(dbc), SimpleNamespace(ECAN=0, CAM=2), SimpleNamespace(leadDistanceBars=2)
+    def send(nav, lane, oper=0, mode=0, message=0, enabled=True):
+      stock = CANParser(dbc, [("SCC_CONTROL", 50), ("ADRV_0x1ea", 20)], 2)
+      stock.update([1, [packer.make_can_msg("SCC_CONTROL", 2, {"NSCCOper": oper, "NSCCOnOff": 1, "VSetDis": 60}),
+                        packer.make_can_msg("ADRV_0x1ea", 2, {"HDA_MODE2": mode, "AUTOLANECHANGE_MSG": message, "LANELINE_LEFT_POSITION": 15})]])
+      out = SimpleNamespace(cruiseState=SimpleNamespace(available=True), vEgo=15.0, aEgo=0.0, steeringAngleDeg=0.0, canValid=True)
+      CS = SimpleNamespace(scc_control=dict(stock.vl["SCC_CONTROL"]), adrv_0x1ea=dict(stock.vl["ADRV_0x1ea"]), out=out)
+      acc, _ = create_acc_control_scc2(packer, CAN, enabled, 0.0, 0.5, False, False, 60, hud, CS, nav_lamp=nav)
+      scene = create_camera_scc_messages(SimpleNamespace(carFingerprint="KIA_EV6"), packer, CAN, 5, SimpleNamespace(enabled=enabled, latActive=enabled), CS,
+                                         hud, 0, False, lane_change_lamp=lane)
+      shown = CANParser(dbc, [("SCC_CONTROL", 50), ("ADRV_0x1ea", 20)], 0)
+      self.assertEqual(shown.update([1, [acc, *scene]]), {0x1A0, 0x1EA})
+      return dict(shown.vl["SCC_CONTROL"]), dict(shown.vl["ADRV_0x1ea"])
+    def lit(*args, **kwargs):
+      acc, scene = send(*args, **kwargs)
+      return acc["NSCCOper"], scene["HDA_MODE2"]
+    self.assertEqual(lit(1, 2), (1, 2))
+    self.assertEqual(lit(2, 1), (2, 1))
+    self.assertEqual(lit(0, 0), (0, 0))
+    self.assertEqual(lit(2, 2, oper=3, mode=5), (3, 5))
+    self.assertEqual(lit(2, 2, oper=1, mode=1), (1, 1))
+    self.assertEqual(lit(2, 2, message=3), (2, 0))
+    self.assertEqual(lit(2, 0, enabled=False), (0, 0))
+    # nothing else in the two messages changes
+    for dark, bright in zip(send(0, 0), send(2, 2), strict=True):
+      self.assertLessEqual({k for k in dark if dark[k] != bright[k]}, {"NSCCOper", "NSCCOnOff", "HDA_MODE2", "CHECKSUM", "COUNTER"})
 
   def test_cluster_lead_hold(self):
     c = LeadDataCarController(None)

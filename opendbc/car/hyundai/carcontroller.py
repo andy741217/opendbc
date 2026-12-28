@@ -80,6 +80,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     self.is_camera_scc_adas = bool((CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG) and (CP.flags & HyundaiFlags.CANFD_CAMERA_SCC))
     self.enable_corner_radar = (EV6_ADAS_CORNER_RADAR if CP.carFingerprint == CAR.KIA_EV6
                                 else _read_int_param("EnableCornerRadar", 0))
+    self.cluster_lamps = hyundaicanfd.ClusterLamps() if CP.carFingerprint == CAR.KIA_EV6 else None
     self.angle_limit_counter = 0
 
     self.accel_last = 0
@@ -239,18 +240,23 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
         self.packer_carrot, CS, self.CAN, bool(CC.longActive), lat_active))
 
     if self.CP.openpilotLongitudinalControl:
+      nav_lamp = lane_change_lamp = 0
+      if self.cluster_lamps is not None:
+        if self.frame % 5 == 0:
+          self.cluster_lamps.update(CS, CC, self.frame * DT_CTRL)
+        nav_lamp, lane_change_lamp = self.cluster_lamps.nav, self.cluster_lamps.lane_change
       if self.frame % 2 == 0:
         msg, self.accel_value_last = hyundaicanfd.create_acc_control_scc2(
           self.packer_carrot, self.CAN, CC.enabled, self.accel_value_last, accel, stopping,
           CC.cruiseControl.override, set_speed_in_units, hud_control, CS, self.tuning,
-          lead=self.cluster_lead if self.CP.carFingerprint == "KIA_EV6" else None)
+          lead=self.cluster_lead if self.CP.carFingerprint == "KIA_EV6" else None, nav_lamp=nav_lamp)
         if msg is not None:
           can_sends.append(msg)
         can_sends.extend(hyundaicanfd.create_tcs_messages(self.packer_carrot, self.CAN, CS))
 
       can_sends.extend(hyundaicanfd.create_camera_scc_messages(
         self.CP, self.packer_carrot, self.CAN, self.frame, CC, CS, hud_control,
-        self.enable_corner_radar, stopping))
+        self.enable_corner_radar, stopping, lane_change_lamp=lane_change_lamp))
 
     return can_sends
 
