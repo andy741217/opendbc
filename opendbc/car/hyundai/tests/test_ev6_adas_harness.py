@@ -206,7 +206,7 @@ class TestSurroundObjects(unittest.TestCase):
     self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, -1.2, 8.5, -8.6, 0.0])
 
   def test_position(self):
-    (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-80, 0, 0, 7)])
+    (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-120, 0, 0, 7)])
     self.assertEqual((number, round(d, 2), round(y, 2), round(v, 2)), (2100, -12.1, 3.5, 2))
 
   def test_a_passing_car_is_followed_until_it_is_ahead(self):

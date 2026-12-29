@@ -291,7 +291,7 @@ SURROUND_EMPTY_X = 204.0
 SURROUND_HALF_LENGTH = 2.1     # m from the center to the rear bumper, which is what the other radar points give
 SURROUND_LATERAL_OFFSET = 0.3  # m, puts followers at 0 and both neighbouring lanes at the same distance
 SURROUND_MAX_AGE = 0.2         # s
-SURROUND_BEHIND = (-60.0, -1.0)
+SURROUND_BEHIND = (-110.0, -1.0)  # the displays show the last 60 m, the hint for overtaking needs all
 # In the lanes beside us the lists go on without a break. The other radars see a car there only once all of it has passed our bumper
 SURROUND_BESIDE = 10.0, 1.5    # m ahead, at least this far to the side
 SURROUND_MAX_LATERAL = 15.0
