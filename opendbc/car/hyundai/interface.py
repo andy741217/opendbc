@@ -1,4 +1,9 @@
+import math
+import time
+
 from opendbc.car import Bus, get_safety_config, structs, uds
+from opendbc.car.can_definitions import CanData
+from opendbc.car.carlog import carlog
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.values import (
   HyundaiFlags, HyundaiExtFlags, CAR, DBC, HyundaiSafetyFlags,
@@ -53,13 +58,42 @@ Ecu = structs.CarParams.Ecu
 ENABLE_BUTTONS = (ButtonType.accelCruise, ButtonType.decelCruise, ButtonType.cancel, ButtonType.mainCruise)
 
 
+# Openpilot asks once at the start whether the ESCC is there. A diagnostic address that no ECU of the car has, the ESCC keeps the question to itself
+ESCC_ASK, ESCC_ASK_DATA = 0x18DAE5F1, b"KSDV1?\x00\x00"
+ESCC_ANSWER, ESCC_ANSWER_DATA = 0x18DAF1E5, b"KSDV1!"
+ESCC_TIME = 4.0  # s, it only answers once it has seen both sides of the car for 2 s
+
+
+def at_camera(candidate, fingerprint) -> bool:
+  """The EV6 on a standard harness at the camera: bus 0 A-CAN, bus 1 E-CAN, bus 2 camera"""
+  return candidate == CAR.KIA_EV6 and 0x35 in fingerprint[1] and 0x35 not in fingerprint[0] and 0x50 in fingerprint[2]
+
+
+def ask_escc(candidate, fingerprint, can_recv, can_send, clock=time.monotonic) -> None:
+  """Puts the answer of the ESCC into the fingerprint of the E-CAN"""
+  if not at_camera(candidate, fingerprint):
+    return
+  start, asked = clock(), -math.inf
+  while (now := clock()) - start < ESCC_TIME:
+    if now - asked >= 0.2:
+      can_send([CanData(ESCC_ASK, ESCC_ASK_DATA, 1)])
+      asked = now
+    for packet in can_recv(wait_for_one=True):
+      for msg in packet:
+        if msg.src == 1 and msg.address == ESCC_ANSWER and msg.dat[:6] == ESCC_ANSWER_DATA:
+          fingerprint[1][ESCC_ANSWER] = len(msg.dat)
+          carlog.warning(f"ESCC: it answers, {msg.dat.hex()}")
+          return
+  carlog.warning("ESCC: no answer. We only steer, through the ADAS unit, and the car's own cruise control drives")
+
+
 def escc_fingerprint(candidate, fingerprint):
   """(True, fingerprint with the bus numbers of the ADAS harness) for the EV6 with the ESCC, else (False, fingerprint)
 
   With the ESCC we sit at the camera, on a standard harness: bus 0 A-CAN, bus 1 E-CAN, bus 2 camera. As soon as the safety mode is set, the
   panda numbers them as the ADAS harness does: bus 0 E-CAN, bus 1 A-CAN. So everything that reads CAN stays as it is.
   """
-  escc = candidate == CAR.KIA_EV6 and 0x35 in fingerprint[1] and 0x35 not in fingerprint[0] and 0x50 in fingerprint[2]
+  escc = at_camera(candidate, fingerprint) and ESCC_ANSWER in fingerprint[1]
   if escc:
     fingerprint = {**fingerprint, 0: fingerprint[1], 1: fingerprint[0]}
   return escc, fingerprint
@@ -89,7 +123,11 @@ class CarInterface(CarInterfaceBase):
       except Exception:
         return default
 
-    if candidate == CAR.KIA_EV6:
+    without_escc = at_camera(candidate, fingerprint) and not escc
+    if without_escc:
+      # Steering as on any HDA2 car. The ADAS unit stays on, and with it the emergency braking, so no openpilot longitudinal control
+      camera_scc, hda2_param, enable_radar_tracks, cluster_direct_tx, blinker_kick = 0, False, EV6_ADAS_RADAR_TRACKS, False, False
+    elif candidate == CAR.KIA_EV6:
       # EV6 ADAS harness settings are hardcoded from the reference rlog.
       camera_scc = EV6_ADAS_CAMERA_SCC
       hda2_param = EV6_ADAS_CANFD_HDA2
@@ -130,6 +168,8 @@ class CarInterface(CarInterfaceBase):
         ret.alphaLongitudinalAvailable = False
       if camera_scc > 0 and camera_scc < 3:
         ret.alphaLongitudinalAvailable = True
+      if without_escc:
+        ret.alphaLongitudinalAvailable = False  # it would switch the ADAS unit off
 
       if 0x1ba in fingerprint[CAN.ECAN]:
         ret.flags |= HyundaiFlags.HAS_BSM.value

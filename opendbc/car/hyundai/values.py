@@ -36,6 +36,14 @@ class CarControllerParams:
       self.STEER_DELTA_UP = 10 if v_ego < 11. else 2
       self.STEER_DELTA_DOWN = 10 if v_ego < 11. else 3
 
+      # Through the ADAS Driving ECU the raised limits are untested, these are the ones from before
+      if is_ev6_without_escc(CP):
+        self.STEER_MAX = 270
+        self.STEER_DRIVER_ALLOWANCE = 250
+        self.STEER_THRESHOLD = 250
+        self.STEER_DELTA_UP = 2
+        self.STEER_DELTA_DOWN = 3
+
     # To determine the limit for your car, find the maximum value that the stock LKAS will request.
     # If the max stock LKAS request is <384, add your car to this list.
     elif CP.carFingerprint in (CAR.GENESIS_G80, CAR.HYUNDAI_ELANTRA, CAR.HYUNDAI_ELANTRA_GT_I30, CAR.HYUNDAI_IONIQ,
@@ -59,7 +67,7 @@ class CarControllerParams:
       self.STEER_MAX = 384
     # Keep the hard limit separate from the controller's target.
     self.STEER_TARGET_MAX = self.STEER_MAX
-    if CP.flags & HyundaiFlags.CANFD:
+    if CP.flags & HyundaiFlags.CANFD and not is_ev6_without_escc(CP):
       # Taper from 384 to 330 over 7-11 m/s (25.2-39.6 km/h).
       if 7. < v_ego < 11.:
         fraction = (v_ego - 7.) / (11. - 7.)
@@ -91,6 +99,12 @@ EV6_ADAS_RADAR_TRACKS = 1
 EV6_ADAS_CORNER_RADAR = 2
 EV6_ADAS_CLUSTER_DIRECT_TX = True
 EV6_ADAS_BLINKER_KICK = True
+
+
+def is_ev6_without_escc(CP) -> bool:
+  """The EV6 with openpilot at the camera and no ESCC: we only steer, through the ADAS Driving ECU, and its own cruise control drives. A-CAN is bus 0
+  and E-CAN bus 1 then, the other way round than with the ESCC or the ADAS harness"""
+  return bool(CP.carFingerprint == CAR.KIA_EV6 and CP.flags & HyundaiFlags.CANFD_LKA_STEER_MSG and not CP.flags & HyundaiFlags.CANFD_CAMERA_SCC)
 
 
 def is_canfd_escc(CP) -> bool:

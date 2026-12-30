@@ -5,7 +5,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.interfaces import RadarInterfaceBase
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.values import (
-  DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR, is_canfd_escc,
+  DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR, is_canfd_escc, is_ev6_without_escc,
 )
 try:
   from opendbc.car.hyundai.rear_scan import RearScanTracker, SURROUND_BANKS, SurroundObjects, TRACK_IDS as REAR_SCAN_TRACK_IDS
@@ -215,6 +215,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
 
     self.rear_scan = None
     self.rear_scan_t = 0
+    self.without_escc = is_ev6_without_escc(CP)
     if not self.canfd:
       # Preserve sunnypilot's legacy / non-CANFD behavior.
       self.rcp = None if CP.radarUnavailable else get_radar_can_parser(CP)
@@ -562,7 +563,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         # runtime frames are plain (address, dat, src) tuples; CanData unpacks the same way
         for address, dat, src in frames:
           if address == 0x1BA or 0x270 <= address <= 0x28F:
-            self.rear_scan.observe(t, src, address, dat)
+            # it knows the buses as the ADAS harness and the ESCC number them
+            self.rear_scan.observe(t, {0: 1, 1: 0}.get(src, src) if self.without_escc else src, address, dat)
     except Exception:
       self.rear_scan = None
     try:

@@ -7,7 +7,8 @@ from opendbc.car.hyundai import interface, radar_interface as hri, rear_scan as 
 from opendbc.car.hyundai.hyundaicanfd import (CanBus, ClusterLamps, create_acc_control_scc2, create_camera_scc_messages, fill_cluster_lead,
                                               fill_ev6_cluster_corner_targets)
 from opendbc.car.hyundai.interface import CarInterface
-from opendbc.car.hyundai.values import CAR, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
+from opendbc.car.can_definitions import CanData
+from opendbc.car.hyundai.values import CAR, CarControllerParams, HyundaiExtFlags, HyundaiFlags, HyundaiSafetyFlags
 from opendbc.can import CANPacker, CANParser
 from opendbc.sunnypilot.car.hyundai.lead_data_ext import LeadDataCarController
 from opendbc.car import structs
@@ -605,9 +606,105 @@ class TestRearScanParser(unittest.TestCase):
 
 
 def escc_fingerprint_at_camera():
-  """The same car seen from the camera: bus 0 and 2 A-CAN, bus 1 E-CAN with the messages of the ADAS unit"""
+  """The same car seen from the camera: bus 0 and 2 A-CAN, bus 1 E-CAN with the messages of the ADAS unit, and the answer of the ESCC"""
   fp = ev6_adas_fingerprint()
-  return {**fp, 0: fp[1], 1: {**fp[0], **fp[2]}, 2: dict(fp[1])}
+  return {**fp, 0: fp[1], 1: {**fp[0], **fp[2], interface.ESCC_ANSWER: 8}, 2: dict(fp[1])}
+
+
+def camera_fingerprint_without_escc():
+  fp = escc_fingerprint_at_camera()
+  del fp[1][interface.ESCC_ANSWER]
+  return fp
+
+
+class FakeCar:
+  """can_recv, can_send and a clock: 100 Hz of the car, and the ESCC from the given time on"""
+  def __init__(self, answers_from=0.0, answer=b"KSDV1!\x01\x00", bus=1):
+    self.now, self.answers_from, self.answer, self.bus, self.asked, self.sent = 0.0, answers_from, answer, bus, False, []
+
+  def clock(self):
+    return self.now
+
+  def send(self, msgs):
+    self.sent += [(m.address, m.dat, m.src) for m in msgs]
+    self.asked = self.now >= self.answers_from
+
+  def recv(self, wait_for_one=False):
+    self.now += 0.01
+    out = [CanData(0x35, bytes(32), 1)]
+    if self.asked:
+      self.asked = False
+      out.append(CanData(interface.ESCC_ANSWER, self.answer, self.bus))
+    return [out]
+
+
+class TestAskESCC(unittest.TestCase):
+  def ask(self, car, fp=None, candidate=CAR.KIA_EV6):
+    fp = camera_fingerprint_without_escc() if fp is None else fp
+    interface.ask_escc(candidate, fp, car.recv, car.send, car.clock)
+    return interface.ESCC_ANSWER in fp[1]
+
+  def test_answer(self):
+    for start in (0.0, 1.0, 3.5):  # it takes some time after the ignition
+      car = FakeCar(start)
+      self.assertTrue(self.ask(car))
+      self.assertLess(car.now, start + 0.3)
+      self.assertEqual(set(car.sent), {(0x18DAE5F1, b"KSDV1?\x00\x00", 1)})
+
+  def test_no_answer(self):
+    for car in (FakeCar(99.0), FakeCar(answer=bytes(8)), FakeCar(bus=0)):
+      self.assertFalse(self.ask(car))
+      self.assertLess(car.now, 4.1)
+
+  def test_only_at_the_camera_of_an_ev6(self):
+    for fp, candidate in ((ev6_adas_fingerprint(), CAR.KIA_EV6), (camera_fingerprint_without_escc(), CAR.HYUNDAI_IONIQ_5)):
+      car = FakeCar()
+      self.assertFalse(self.ask(car, fp, candidate))
+      self.assertEqual((car.sent, car.now), ([], 0.0))
+
+
+class TestEV6WithoutESCC(unittest.TestCase):
+  def setUp(self):
+    self._orig_params = interface.Params
+    interface.Params = lambda: FakeParams(RLOG_PARAMS)
+    adas = structs.CarParams.CarFw(ecu=structs.CarParams.Ecu.adas)
+    fp = camera_fingerprint_without_escc()
+    self.CP = CarInterface.get_params(CAR.KIA_EV6, fp, [adas], alpha_long=True, is_release=False, docs=False)
+    self.CP_SP = CarInterface.get_params_sp(self.CP, CAR.KIA_EV6, fp, [adas], alpha_long=True, is_release_sp=False, docs=False)
+
+  def tearDown(self):
+    interface.Params = self._orig_params
+
+  def test_steers_only(self):
+    self.assertFalse(self.CP.openpilotLongitudinalControl or self.CP.alphaLongitudinalAvailable)
+    self.assertTrue(self.CP.pcmCruise)
+    self.assertEqual(self.CP.safetyConfigs[0].safetyParam, HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.CANFD_LKA_STEER_MSG)
+    self.assertFalse(self.CP.dashcamOnly)
+    CAN = CanBus(self.CP)
+    self.assertEqual((CAN.ACAN, CAN.ECAN, CAN.CAM), (0, 1, 2))
+
+  def test_nothing_that_switches_off_or_replaces_the_adas_unit(self):
+    CI = CarInterface(self.CP, self.CP_SP)
+    sent = set()
+    CarInterface.init(self.CP, self.CP_SP, lambda **_: [], lambda msgs: sent.update((m.address, m.src) for m in msgs))
+    for cancel, resume in ((False, False), (True, False), (False, True)):
+      CC = structs.CarControl(enabled=True, latActive=True, longActive=False)
+      CC.actuators.torque = 1.0
+      CC.cruiseControl.cancel, CC.cruiseControl.resume = cancel, resume
+      for i in range(300):
+        CI.update([(i * 10_000_000, [])])
+        sent.update((a, b) for a, _, b in CI.apply(CC.as_reader(), structs.CarControlSP(), i * 10_000_000)[1])
+    self.assertEqual(sent, {(0x50, 0), (0x2A4, 0), (0x1CF, 1)})  # steering and the lane message to the ADAS unit, cruise buttons
+
+  def test_old_torque_limits(self):
+    for v in (0.0, 9.0, 30.0):
+      p = CarControllerParams(self.CP, v)
+      self.assertEqual((p.STEER_MAX, p.STEER_TARGET_MAX, p.STEER_DELTA_UP, p.STEER_DELTA_DOWN, p.STEER_DRIVER_ALLOWANCE), (270, 270, 2, 3, 250))
+
+  def test_radar_for_the_map(self):
+    RI = CarInterface.RadarInterface(self.CP, self.CP_SP)
+    self.assertEqual({p.bus for p in (RI.rcp_tracks, RI.rcp_surround, RI.rcp_corner_objects_180) if p is not None}, {0})
+    self.assertEqual(RI.rcp_scc.bus, 1)
 
 
 class TestEV6ESCC(unittest.TestCase):
