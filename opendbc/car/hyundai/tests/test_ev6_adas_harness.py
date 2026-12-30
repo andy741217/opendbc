@@ -696,10 +696,10 @@ class TestEV6WithoutESCC(unittest.TestCase):
         sent.update((a, b) for a, _, b in CI.apply(CC.as_reader(), structs.CarControlSP(), i * 10_000_000)[1])
     self.assertEqual(sent, {(0x50, 0), (0x2A4, 0), (0x1CF, 1)})  # steering and the lane message to the ADAS unit, cruise buttons
 
-  def test_old_torque_limits(self):
+  def test_same_torque_as_with_the_escc(self):
+    escc = CarInterface.get_params(CAR.KIA_EV6, escc_fingerprint_at_camera(), [], alpha_long=True, is_release=False, docs=False)
     for v in (0.0, 9.0, 30.0):
-      p = CarControllerParams(self.CP, v)
-      self.assertEqual((p.STEER_MAX, p.STEER_TARGET_MAX, p.STEER_DELTA_UP, p.STEER_DELTA_DOWN, p.STEER_DRIVER_ALLOWANCE), (270, 270, 2, 3, 250))
+      self.assertEqual(vars(CarControllerParams(self.CP, v)), vars(CarControllerParams(escc, v)))
 
   def test_radar_for_the_map(self):
     RI = CarInterface.RadarInterface(self.CP, self.CP_SP)

@@ -36,14 +36,6 @@ class CarControllerParams:
       self.STEER_DELTA_UP = 10 if v_ego < 11. else 2
       self.STEER_DELTA_DOWN = 10 if v_ego < 11. else 3
 
-      # Through the ADAS Driving ECU the raised limits are untested, these are the ones from before
-      if is_ev6_without_escc(CP):
-        self.STEER_MAX = 270
-        self.STEER_DRIVER_ALLOWANCE = 250
-        self.STEER_THRESHOLD = 250
-        self.STEER_DELTA_UP = 2
-        self.STEER_DELTA_DOWN = 3
-
     # To determine the limit for your car, find the maximum value that the stock LKAS will request.
     # If the max stock LKAS request is <384, add your car to this list.
     elif CP.carFingerprint in (CAR.GENESIS_G80, CAR.HYUNDAI_ELANTRA, CAR.HYUNDAI_ELANTRA_GT_I30, CAR.HYUNDAI_IONIQ,
@@ -67,7 +59,7 @@ class CarControllerParams:
       self.STEER_MAX = 384
     # Keep the hard limit separate from the controller's target.
     self.STEER_TARGET_MAX = self.STEER_MAX
-    if CP.flags & HyundaiFlags.CANFD and not is_ev6_without_escc(CP):
+    if CP.flags & HyundaiFlags.CANFD:
       # Taper from 384 to 330 over 7-11 m/s (25.2-39.6 km/h).
       if 7. < v_ego < 11.:
         fraction = (v_ego - 7.) / (11. - 7.)
