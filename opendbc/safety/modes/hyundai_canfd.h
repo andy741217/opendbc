@@ -72,6 +72,43 @@ static uint32_t hyundai_canfd_get_checksum(const CANPacket_t *msg) {
   return chksum;
 }
 
+// ESCC: a red panda in front of the ADAS unit holds back the messages that we send ourselves, from the first one on.
+// If the unit is still heard next to us, there is no ESCC or it does not work, and we must not send another frame.
+#define HYUNDAI_ESCC_TX_BREAK 500000U  // us without a frame of ours, then the unit may be heard again
+#define HYUNDAI_ESCC_GRACE 200000U     // us for the ESCC to react
+
+static int hyundai_canfd_escc_index(uint32_t addr) {
+  static const uint32_t HYUNDAI_ESCC_ADDRS[] = {0x12AU, 0x1A0U, 0x1E0U, 0x1EAU, 0x200U};
+  int ret = -1;
+  for (int i = 0; i < 5; i++) {
+    if (HYUNDAI_ESCC_ADDRS[i] == addr) {
+      ret = i;
+    }
+  }
+  return ret;
+}
+
+static void hyundai_canfd_escc_sent(const CANPacket_t *msg) {
+  const int i = hyundai_canfd_escc_index(msg->addr);
+  if (i >= 0) {
+    if (!safety.hyundai_escc_tx_seen[i] || (safety_get_ts_elapsed(safety_ts, safety.hyundai_escc_tx_last[i]) > HYUNDAI_ESCC_TX_BREAK)) {
+      safety.hyundai_escc_tx_start[i] = safety_ts;
+    }
+    safety.hyundai_escc_tx_last[i] = safety_ts;
+    safety.hyundai_escc_tx_seen[i] = true;
+  }
+}
+
+static bool hyundai_canfd_escc_missing(const CANPacket_t *msg) {
+  const int i = (msg->bus == 0U) ? hyundai_canfd_escc_index(msg->addr) : -1;
+  bool ret = false;
+  if (safety_setup.hyundai_canfd_escc && (i >= 0) && safety.hyundai_escc_tx_seen[i]) {
+    ret = (safety_get_ts_elapsed(safety_ts, safety.hyundai_escc_tx_last[i]) <= HYUNDAI_ESCC_TX_BREAK) &&
+          (safety_get_ts_elapsed(safety.hyundai_escc_tx_last[i], safety.hyundai_escc_tx_start[i]) > HYUNDAI_ESCC_GRACE);
+  }
+  return ret;
+}
+
 static void hyundai_canfd_rx_hook(const CANPacket_t *msg) {
   // Carrot camera-SCC / ADAS harness keeps ECAN on bus 0 even for LKA/HDA2 steering.
   const unsigned pt_bus = (safety_setup.hyundai_canfd_lka_steer_msg && !safety_setup.hyundai_camera_scc) ? 1U : 0U;
@@ -252,12 +289,17 @@ static bool hyundai_canfd_tx_hook(const CANPacket_t *msg) {
     hyundai_common_acc_main_on_sync();
   }
 
+  if (tx && safety_setup.hyundai_canfd_escc) {
+    hyundai_canfd_escc_sent(msg);
+  }
+
   return tx;
 }
 
 static safety_config hyundai_canfd_init(uint16_t param) {
   const uint16_t HYUNDAI_PARAM_CANFD_LKA_STEER_MSG_ALT = 128;
   const uint16_t HYUNDAI_PARAM_CANFD_ALT_BUTTONS = 32;
+  const uint16_t HYUNDAI_PARAM_CANFD_ESCC = 4096;
 
   static const CanMsg HYUNDAI_CANFD_LKA_STEER_MSG_TX_MSGS[] = {
     HYUNDAI_CANFD_LKA_STEER_MSG_COMMON_TX_MSGS(0, 1)
@@ -317,10 +359,33 @@ static safety_config hyundai_canfd_init(uint16_t param) {
   safety_setup.hyundai_canfd_alt_buttons = GET_FLAG(param, HYUNDAI_PARAM_CANFD_ALT_BUTTONS);
   safety_setup.hyundai_canfd_lka_steer_msg_alt = GET_FLAG(param, HYUNDAI_PARAM_CANFD_LKA_STEER_MSG_ALT);
 
+  safety_setup.hyundai_canfd_escc = GET_FLAG(param, HYUNDAI_PARAM_CANFD_ESCC) && safety_setup.hyundai_camera_scc &&
+                                    safety_setup.hyundai_canfd_lka_steer_msg && safety_setup.hyundai_ev_gas_signal;
+
   const bool ice_gas = !safety_setup.hyundai_ev_gas_signal && !safety_setup.hyundai_hybrid_gas_signal;
 
   safety_config ret;
-  if (safety_setup.hyundai_canfd_lka_steer_msg && safety_setup.hyundai_camera_scc) {
+  if (safety_setup.hyundai_canfd_escc) {
+    // At the camera, relay closed, the panda numbers the buses as the ADAS harness does: ECAN=bus0, ACAN=bus1. Only the E-CAN is written.
+    static const RxCheck hyundai_canfd_escc_rx_checks[] = {
+      HYUNDAI_CANFD_EV_HYBRID_GAS_ADDR_CHECK(0)
+      HYUNDAI_CANFD_STD_BUTTONS_RX_CHECKS(0)
+    };
+    // The ADAS unit is heard until our first frame. hyundai_canfd_escc_missing takes the place of the relay check
+    static const CanMsg hyundai_canfd_escc_tx_msgs[] = {
+      {0x12A, 0, 16, .check_relay = false},  // LFA
+      {0x1A0, 0, 32, .check_relay = false},  // SCC_CONTROL
+      {0x1E0, 0, 16, .check_relay = false},  // LFAHDA_CLUSTER
+      {0x1EA, 0, 32, .check_relay = false},  // ADRV_0x1ea
+      {0x200, 0,  8, .check_relay = false},  // ADRV_0x200
+      {0x7B1, 0,  8, .check_relay = false},  // CanfdBlinkerKick UDS
+      {0x165, 0, 24, .check_relay = false},  // SPAS1
+      {0x16A, 0, 32, .check_relay = false},  // SPAS2
+    };
+    SET_RX_CHECKS(hyundai_canfd_escc_rx_checks, ret);
+    SET_TX_MSGS(hyundai_canfd_escc_tx_msgs, ret);
+    ret.disable_forwarding = true;  // buses 0 and 2 are different ones here
+  } else if (safety_setup.hyundai_canfd_lka_steer_msg && safety_setup.hyundai_camera_scc) {
     // Carrot ADAS-harness / camera-SCC HDA2 topology: ECAN=bus0, ACAN=bus1, CAM=bus2.
     static const RxCheck hyundai_canfd_hda2_camera_scc_long_rx_checks[] = {
       HYUNDAI_CANFD_EV_HYBRID_GAS_ADDR_CHECK(0)

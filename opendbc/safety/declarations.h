@@ -338,6 +338,9 @@ typedef struct {
   bool hyundai_acc_main_on_prev;
   bool hyundai_acc_main_on_tx;
   uint32_t hyundai_acc_main_on_mismatches;
+  uint32_t hyundai_escc_tx_start[5];  // since when we send each of the ADAS unit's messages without a break
+  uint32_t hyundai_escc_tx_last[5];
+  bool hyundai_escc_tx_seen[5];
 
   bool tesla_stock_aeb;
   // Only rising edges while controls are not allowed are considered for these systems:
@@ -396,6 +399,7 @@ typedef struct {
   bool hyundai_canfd_lka_steer_msg_alt;
   bool hyundai_canfd_cluster_direct_tx;
   bool hyundai_canfd_blinker_kick;
+  bool hyundai_canfd_escc;
 
   bool nissan_alt_eps;
 

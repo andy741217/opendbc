@@ -53,6 +53,18 @@ Ecu = structs.CarParams.Ecu
 ENABLE_BUTTONS = (ButtonType.accelCruise, ButtonType.decelCruise, ButtonType.cancel, ButtonType.mainCruise)
 
 
+def escc_fingerprint(candidate, fingerprint):
+  """(True, fingerprint with the bus numbers of the ADAS harness) for the EV6 with the ESCC, else (False, fingerprint)
+
+  With the ESCC we sit at the camera, on a standard harness: bus 0 A-CAN, bus 1 E-CAN, bus 2 camera. As soon as the safety mode is set, the
+  panda numbers them as the ADAS harness does: bus 0 E-CAN, bus 1 A-CAN. So everything that reads CAN stays as it is.
+  """
+  escc = candidate == CAR.KIA_EV6 and 0x35 in fingerprint[1] and 0x35 not in fingerprint[0] and 0x50 in fingerprint[2]
+  if escc:
+    fingerprint = {**fingerprint, 0: fingerprint[1], 1: fingerprint[0]}
+  return escc, fingerprint
+
+
 class CarInterface(CarInterfaceBase):
   CarState = CarState
   CarController = CarController
@@ -63,6 +75,7 @@ class CarInterface(CarInterfaceBase):
   @staticmethod
   def _get_params(ret: structs.CarParams, candidate, fingerprint, car_fw, alpha_long, is_release, docs) -> structs.CarParams:
     ret.brand = "hyundai"
+    escc, fingerprint = escc_fingerprint(candidate, fingerprint)
     params = _get_params_obj()
     def _param_int(key: str, default: int = 0) -> int:
       try:
@@ -165,7 +178,7 @@ class CarInterface(CarInterfaceBase):
         ext_flags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_235
       if all(fingerprint[CAN.ACAN].get(addr) == 32 for addr in range(0x180, 0x185)):
         ext_flags |= HyundaiExtFlags.CORNER_RADAR_OBJECTS_180
-      if ret.flags & HyundaiFlags.CANFD_CAMERA_SCC and fingerprint[CAN.CAM].get(0x1EA) == 32:
+      if ret.flags & HyundaiFlags.CANFD_CAMERA_SCC and fingerprint[CAN.ECAN if escc else CAN.CAM].get(0x1EA) == 32:
         ext_flags |= HyundaiExtFlags.CANFD_INDICATOR_HOLD
       ret.extFlags = int(ext_flags)
 
@@ -186,6 +199,8 @@ class CarInterface(CarInterfaceBase):
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_CLUSTER_DIRECT_TX.value
       if blinker_kick and _kick_compatible(fingerprint, CAN.ECAN, bool(ret.flags & HyundaiFlags.CANFD_CAMERA_SCC)):
         ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_BLINKER_KICK.value
+      if escc:
+        ret.safetyConfigs[-1].safetyParam |= HyundaiSafetyFlags.CANFD_ESCC.value
 
     else:
       # Shared configuration for non CAN-FD cars
@@ -271,6 +286,7 @@ class CarInterface(CarInterfaceBase):
   @staticmethod
   def _get_params_sp(stock_cp: structs.CarParams, ret: structs.CarParamsSP, candidate, fingerprint: dict[int, dict[int, int]],
                      car_fw: list[structs.CarParams.CarFw], alpha_long: bool, is_release_sp: bool, docs: bool) -> structs.CarParamsSP:
+    _, fingerprint = escc_fingerprint(candidate, fingerprint)
     # identical logic used in _get_params
     # "LKA steering" if LKAS or LKAS_ALT messages are seen coming from the camera.
     # Generally means our LKAS message is forwarded to another ECU (commonly ADAS ECU)

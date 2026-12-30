@@ -78,6 +78,7 @@ class HyundaiSafetyFlags(IntFlag):
   FCEV_GAS = 256
   ALT_LIMITS_2 = 512
   CANFD_CLUSTER_DIRECT_TX = 2048
+  CANFD_ESCC = 4096
   CANFD_BLINKER_KICK = 32768
 
 
@@ -90,6 +91,11 @@ EV6_ADAS_RADAR_TRACKS = 1
 EV6_ADAS_CORNER_RADAR = 2
 EV6_ADAS_CLUSTER_DIRECT_TX = True
 EV6_ADAS_BLINKER_KICK = True
+
+
+def is_canfd_escc(CP) -> bool:
+  """The ADAS Driving ECU is behind a red panda with the ESCC firmware, and we sit at the camera. See escc_fingerprint in interface.py"""
+  return any(c.safetyParam & HyundaiSafetyFlags.CANFD_ESCC for c in CP.safetyConfigs)
 
 
 class HyundaiExtFlags(IntFlag):

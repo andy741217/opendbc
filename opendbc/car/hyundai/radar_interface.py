@@ -5,7 +5,7 @@ from opendbc.car import Bus, structs
 from opendbc.car.interfaces import RadarInterfaceBase
 from opendbc.car.hyundai.hyundaicanfd import CanBus
 from opendbc.car.hyundai.values import (
-  DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR,
+  DBC, HyundaiFlags, HyundaiExtFlags, CAR, EV6_ADAS_RADAR_TRACKS, EV6_ADAS_CORNER_RADAR, is_canfd_escc,
 )
 try:
   from opendbc.car.hyundai.rear_scan import RearScanTracker, SURROUND_BANKS, SurroundObjects, TRACK_IDS as REAR_SCAN_TRACK_IDS
@@ -266,7 +266,8 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
     self.rcp_corner_objects = get_corner_object_can_parser(CP, self.corner_object_tracks)
     self.rcp_corner_objects_180 = get_corner_object_180_can_parser(CP, self.corner_object_180_tracks)
 
-    self.rcp_scc = get_radar_can_parser_scc(CP)
+    # Behind the ESCC the lead of the ADAS unit is not heard
+    self.rcp_scc = None if is_canfd_escc(CP) else get_radar_can_parser_scc(CP)
     self.trigger_msg_scc = 0x1A0 if self.canfd else 0x420
     self.trigger_msg_tracks = self.radar_start_addr + self.radar_required_msg_count - 1
     self.trigger_msg_corner_objects = CORNER_OBJECT_235_START_ADDR + CORNER_OBJECT_235_MSG_COUNT - 1

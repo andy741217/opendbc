@@ -71,5 +71,92 @@ class TestHyundaiCanfdADASHarness(common.SafetyTestBase):
     self.assertEqual(self.safety.get_rx_checks_len(), 6)
 
 
+class TestHyundaiCanfdESCC(common.SafetyTestBase):
+  """Kia EV6 with the C4 at the camera and a red panda as ESCC in front of the ADAS unit"""
+
+  SAFETY_MODEL = CarParams.SafetyModel.hyundaiCanfd
+  SAFETY_PARAM = TestHyundaiCanfdADASHarness.SAFETY_PARAM | HyundaiSafetyFlags.CANFD_ESCC
+  DBC = "hyundai_canfd_generated"
+  OURS = {0x12A: 16, 0x1A0: 32, 0x1E0: 16, 0x1EA: 32, 0x200: 8}
+
+  def _send(self, addr, bus=0):
+    idle = {0x12A: ("LFA", {"StrTqReqVal": 0, "ActToiSta": 0}), 0x1A0: ("SCC_CONTROL", {"ACCMode": 0, "aReqValue": 0, "aReqRaw": 0})}
+    if addr in idle:
+      return self._tx(self.packer.make_can_msg_safety(idle[addr][0], bus, idle[addr][1]))
+    return self._tx(libsafety_py.make_CANPacket(addr, bus, bytes(self.OURS[addr])))
+
+  def _hear(self, addr, bus=0):
+    self._rx(libsafety_py.make_CANPacket(addr, bus, bytes(self.OURS.get(addr, 16))))
+
+  def _drive(self, start, end, step=10000, heard=None):
+    for now in range(start, end, step):
+      self.safety.set_timer(now % 2**32)
+      for addr in self.OURS:
+        self._send(addr)
+      if heard is not None:
+        self._hear(heard)
+
+  def test_only_our_messages_on_the_ecan(self):
+    for addr in self.OURS:
+      self.assertTrue(self._send(addr), hex(addr))
+      for bus in (1, 2):
+        self.assertFalse(self._send(addr, bus), hex(addr))
+    # nothing for the ADAS unit, and never the messages with the AEB in them
+    for addr, size in {0xEA: 24, 0x175: 24, 0x1CF: 8, 0x2AF: 8, 0x4B9: 8, 0x160: 16, 0x1DA: 32, 0x345: 8, 0x51: 32, 0x730: 8, 0x50: 16, 0x2A4: 24}.items():
+      for bus in (0, 1, 2):
+        self.assertFalse(self._tx(libsafety_py.make_CANPacket(addr, bus, bytes(size))), (hex(addr), bus))
+
+  def test_nothing_is_forwarded(self):
+    for bus in range(3):
+      for addr in (0x12A, 0x1A0, 0x160, 0x50, 0x35):
+        self.assertEqual(self.safety.safety_fwd_hook(bus, addr), -1)
+
+  def test_same_limits_as_the_harness(self):
+    for torque, ok in ((384, True), (385, False), (-385, False)):
+      self.assertEqual(self._tx(self.packer.make_can_msg_safety("LFA", 0, {"StrTqReqVal": torque, "ActToiSta": 1})), ok)
+    self.safety.set_controls_allowed(False)
+    self.assertFalse(self._tx(self.packer.make_can_msg_safety("SCC_CONTROL", 0, {"ACCMode": 1, "aReqValue": 1.0, "aReqRaw": 1.0})))
+
+  def test_adas_unit_before_our_first_frame_is_fine(self):
+    for now in range(0, 5000000, 10000):
+      self.safety.set_timer(now)
+      for addr in self.OURS:
+        self._hear(addr)
+    self.assertFalse(self.safety.get_relay_malfunction())
+    self.assertTrue(self._send(0x12A))
+    self._hear(0x12A)  # one that was on its way
+    self.assertFalse(self.safety.get_relay_malfunction())
+
+  def test_stops_without_a_working_escc(self):
+    for addr in self.OURS:
+      for start in (1000000, 2**32 - 100000):  # also over the wrap of the timer
+        with self.subTest(addr=hex(addr), start=start):
+          self.safety.set_safety_hooks(self.SAFETY_MODEL, self.SAFETY_PARAM)
+          self._drive(start, start + 190000, heard=addr)
+          self.assertFalse(self.safety.get_relay_malfunction())
+          self._drive(start + 190000, start + 230000, heard=addr)
+          self.assertTrue(self.safety.get_relay_malfunction())
+          self.assertFalse(any(self._send(a) for a in self.OURS))
+
+  def test_adas_unit_is_back_after_we_stopped(self):
+    self._drive(0, 1000000)
+    self.safety.set_timer(1600000)
+    self._hear(0x1A0)
+    self.assertFalse(self.safety.get_relay_malfunction())
+    self._drive(1700000, 1800000, heard=0x1A0)
+    self.assertFalse(self.safety.get_relay_malfunction())
+
+  def test_same_ids_elsewhere_and_other_messages_do_not_count(self):
+    self._drive(0, 1000000)
+    self._hear(0x1A0, 1)
+    self._hear(0x1A0, 2)
+    self._hear(0x160)
+    self.assertFalse(self.safety.get_relay_malfunction())
+
+  def test_flag_needs_the_ev6_setup(self):
+    self.safety.set_safety_hooks(self.SAFETY_MODEL, HyundaiSafetyFlags.EV_GAS | HyundaiSafetyFlags.LONG | HyundaiSafetyFlags.CANFD_ESCC)
+    self.assertNotEqual(self.safety.safety_fwd_hook(0, 0x35), -1)
+
+
 if __name__ == "__main__":
   unittest.main()

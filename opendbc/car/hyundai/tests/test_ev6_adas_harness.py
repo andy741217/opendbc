@@ -602,3 +602,60 @@ class TestRearScanParser(unittest.TestCase):
     self.assertIn(0x28F, dbc.msgs)
     self.assertIn(0x1BA, dbc.msgs)
     self.assertEqual(dbc.msgs[0x270].size, 32)
+
+
+def escc_fingerprint_at_camera():
+  """The same car seen from the camera: bus 0 and 2 A-CAN, bus 1 E-CAN with the messages of the ADAS unit"""
+  fp = ev6_adas_fingerprint()
+  return {**fp, 0: fp[1], 1: {**fp[0], **fp[2]}, 2: dict(fp[1])}
+
+
+class TestEV6ESCC(unittest.TestCase):
+  DBC = "hyundai_canfd_generated_carrot"
+
+  def setUp(self):
+    self._orig_params = interface.Params
+    interface.Params = lambda: FakeParams(RLOG_PARAMS)
+
+  def tearDown(self):
+    interface.Params = self._orig_params
+
+  def params(self, fp):
+    CP = CarInterface.get_params(CAR.KIA_EV6, fp, [], alpha_long=True, is_release=False, docs=False)
+    return CP, CarInterface.get_params_sp(CP, CAR.KIA_EV6, fp, [], alpha_long=True, is_release_sp=False, docs=False)
+
+  def test_only_the_safety_flag_differs(self):
+    (CP, CP_SP), (old, old_sp) = self.params(escc_fingerprint_at_camera()), self.params(ev6_adas_fingerprint())
+    escc = HyundaiSafetyFlags.CANFD_ESCC.value
+    self.assertEqual(CP.safetyConfigs[0].safetyParam, old.safetyConfigs[0].safetyParam | escc)
+    self.assertFalse(old.safetyConfigs[0].safetyParam & escc)
+    CP.safetyConfigs[0].safetyParam &= ~escc
+    self.assertEqual(str(CP), str(old))
+    self.assertEqual(str(CP_SP), str(old_sp))
+
+  def test_sends_without_the_adas_unit(self):
+    CP, CP_SP = self.params(escc_fingerprint_at_camera())
+    CI = CarInterface(CP, CP_SP)
+    CC = structs.CarControl(enabled=True, latActive=True, longActive=True).as_reader()
+    sent = {}
+    for i in range(1000):
+      CI.update([(i * 10_000_000, [])])
+      _, msgs = CI.apply(CC, structs.CarControlSP(), i * 10_000_000)
+      for addr, dat, bus in msgs:
+        self.assertEqual(bus, 0, hex(addr))
+        sent.setdefault(addr, []).append(dat)
+    self.assertEqual({a: len(d) for a, d in sent.items()}, {0x12A: 1000, 0x1A0: 500, 0x1E0: 200, 0x1EA: 200, 0x200: 200})
+    parser = CANParser(self.DBC, [("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20), ("ADRV_0x1ea", 20), ("ADRV_0x200", 20)], 0)
+    for i in range(200):
+      parser.update([(i * 10_000_000, [(a, d[i], 0) for a, d in sent.items()])])
+    self.assertTrue(parser.can_valid)  # checksums and counters
+    self.assertEqual(parser.vl["LFAHDA_CLUSTER"]["HDA_CntrlModSta"], 2)
+    self.assertEqual(parser.vl["LFAHDA_CLUSTER"]["HDA_OptUsmSta"], 2)
+    self.assertEqual((parser.vl["ADRV_0x1ea"]["SET_ME_FF"], parser.vl["ADRV_0x200"]["SET_ME_E1"]), (255, 225))
+    self.assertAlmostEqual(parser.vl["SCC_CONTROL"]["ACC_ObjDist"], 204.6)
+
+  def test_radar_without_the_lead_of_the_adas_unit(self):
+    RI = CarInterface.RadarInterface(*self.params(escc_fingerprint_at_camera()))
+    self.assertIsNone(RI.rcp_scc)
+    self.assertIsNotNone(RI.rcp_tracks)
+    self.assertNotIn(0, RI.pts)

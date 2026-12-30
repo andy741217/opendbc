@@ -3,10 +3,11 @@ import copy
 import math
 
 from opendbc.can import CANDefine, CANParser
+from opendbc.can.dbc import DBC as DBCFile
 from opendbc.car import Bus, create_button_events, structs
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, Buttons, CarControllerParams
+from opendbc.car.hyundai.values import HyundaiFlags, CAR, DBC, Buttons, CarControllerParams, is_canfd_escc
 from opendbc.car.interfaces import CarStateBase
 
 from opendbc.sunnypilot.car.hyundai.carstate_ext import CarStateExt
@@ -19,6 +20,22 @@ ButtonType = structs.CarState.ButtonEvent.Type
 CARROT_CANFD_DBC = "hyundai_canfd_generated_carrot"
 CARROT_PT_KEY = "carrot_pt"
 CARROT_CAM_KEY = "carrot_cam"
+
+# What the ADAS unit of the EV6 puts into the messages that we send in its place, when it drives nothing and sees nobody. From a drive with the
+# ADAS harness: every other field was 0 all the time or is set by us.
+ESCC_TEMPLATES = {
+  "LFA": {},
+  "SCC_CONTROL": {"MainMode_ACC": 1, "NSCCOnOff": 2, "ACC_ObjDist": 204.6, "ACC_ObjRelSpd": 239.4},
+  "LFAHDA_CLUSTER": {"HDA_OptUsmSta": 2},
+  "ADRV_0x1ea": {"NEW_SIGNAL_2": 1, "SET_ME_FF": 255, "LANELINE_LEFT_POSITION": 15, "LANELINE_RIGHT_POSITION": 15},
+  "ADRV_0x200": {"SET_ME_E1": 225, "TauGapSet": 3, "NEW_SIGNAL_2": 3, "NEW_SIGNAL_1": 1},
+}
+
+
+def escc_template(name: str) -> dict[str, float]:
+  signals = DBCFile(CARROT_CANFD_DBC).name_to_msg[name].sigs
+  return {**{s: 0 for s in signals if s not in ("COUNTER", "CHECKSUM")}, **ESCC_TEMPLATES[name]}
+
 
 PREV_BUTTON_SAMPLES = 8
 CLUSTER_SAMPLE_RATE = 20  # frames
@@ -93,6 +110,9 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.MainMode_ACC = False
     self.ACCMode = 0
     self.LFA_ICON = 0
+
+    if is_canfd_escc(CP):
+      self.lfa, self.scc_control, self.lfahda_cluster, self.adrv_0x1ea, self.adrv_0x200 = map(escc_template, ESCC_TEMPLATES)
 
   def _update_camera_scc_templates(self, can_parsers) -> None:
     carrot_pt = can_parsers.get(CARROT_PT_KEY)
@@ -411,7 +431,8 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         ("ADRV_0x345", 5), ("ADRV_0x1da", 1),
       ]
       parsers[CARROT_PT_KEY] = CANParser(CARROT_CANFD_DBC, pt_msgs, CAN.ECAN)
-      parsers[CARROT_CAM_KEY] = CANParser(CARROT_CANFD_DBC, cam_msgs, CAN.CAM)
+      if not is_canfd_escc(CP):  # with the ESCC the messages of the ADAS unit do not reach us, see ESCC_TEMPLATES
+        parsers[CARROT_CAM_KEY] = CANParser(CARROT_CANFD_DBC, cam_msgs, CAN.CAM)
     return parsers
 
   def get_can_parsers(self, CP, CP_SP):

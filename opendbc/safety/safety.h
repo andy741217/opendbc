@@ -77,6 +77,7 @@ bool safety_redundancy_fault = false;
 
 static void generic_rx_checks(void);
 static void stock_ecu_check(bool stock_ecu_detected);
+static void relay_malfunction_set(void);
 
 static bool safety_states_equal(void) {
   const uint8_t *a = (const uint8_t *)&safety_a;
@@ -207,6 +208,9 @@ static bool rx_hook_copy(const CANPacket_t *msg) {
     if (m->check_relay) {
       stock_ecu_check((m->addr == addr) && (m->bus == msg->bus));
     }
+  }
+  if (hyundai_canfd_escc_missing(msg)) {
+    relay_malfunction_set();
   }
 
   return valid;

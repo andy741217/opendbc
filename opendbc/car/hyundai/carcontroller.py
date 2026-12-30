@@ -5,7 +5,7 @@ from opendbc.car.lateral import apply_driver_steer_torque_limits, common_fault_a
 from opendbc.car.common.conversions import Conversions as CV
 from opendbc.car.hyundai import hyundaicanfd, hyundaican
 from opendbc.car.hyundai.hyundaicanfd import CanBus
-from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR, EV6_ADAS_CORNER_RADAR
+from opendbc.car.hyundai.values import HyundaiFlags, Buttons, CarControllerParams, CAR, EV6_ADAS_CORNER_RADAR, is_canfd_escc
 from opendbc.car.interfaces import CarControllerBase
 
 from opendbc.sunnypilot.car.hyundai.ccnc import CcncCarController
@@ -82,6 +82,7 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
                                 else _read_int_param("EnableCornerRadar", 0))
     self.cluster_lamps = hyundaicanfd.ClusterLamps() if CP.carFingerprint == CAR.KIA_EV6 else None
     self.angle_limit_counter = 0
+    self.escc = is_canfd_escc(CP)
 
     self.accel_last = 0
     self.accel_value_last = 0.0
@@ -258,6 +259,10 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
         self.CP, self.packer_carrot, self.CAN, self.frame, CC, CS, hud_control,
         self.enable_corner_radar, stopping, lane_change_lamp=lane_change_lamp))
 
+    if self.escc:
+      # Nothing for the ADAS unit: it goes on with the driver's real pedals, buttons and hands, so its own cruise control is off when the driver
+      # expects it. The ESCC gives it back the car if we stop.
+      can_sends = [msg for msg in can_sends if msg[2] == self.CAN.ECAN]
     return can_sends
 
   def create_canfd_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
