@@ -27,6 +27,7 @@ class TestEV6LeadHandover(unittest.TestCase):
     cp_sp = CarInterface.get_params_sp(cp, CAR.KIA_EV6, fp, [], True, False, False)
     self.ci = CarInterface(cp, cp_sp)
     self.cs = self.ci.CS
+    self.ci.CC.escc = False  # with the ESCC 0x1EA is made here all the same, but not sent
     self.cs.out.canValid = True
     self.cs.out.cruiseState.available = True
     if self.cs.scc_control is None:

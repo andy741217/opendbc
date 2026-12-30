@@ -644,14 +644,14 @@ class TestEV6ESCC(unittest.TestCase):
       for addr, dat, bus in msgs:
         self.assertEqual(bus, 0, hex(addr))
         sent.setdefault(addr, []).append(dat)
-    self.assertEqual({a: len(d) for a, d in sent.items()}, {0x12A: 1000, 0x1A0: 500, 0x1E0: 200, 0x1EA: 200, 0x200: 200})
-    parser = CANParser(self.DBC, [("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20), ("ADRV_0x1ea", 20), ("ADRV_0x200", 20)], 0)
+    self.assertEqual({a: len(d) for a, d in sent.items()}, {0x12A: 1000, 0x1A0: 500, 0x1E0: 200, 0x200: 200})
+    parser = CANParser(self.DBC, [("LFA", 100), ("SCC_CONTROL", 50), ("LFAHDA_CLUSTER", 20), ("ADRV_0x200", 20)], 0)
     for i in range(200):
       parser.update([(i * 10_000_000, [(a, d[i], 0) for a, d in sent.items()])])
     self.assertTrue(parser.can_valid)  # checksums and counters
     self.assertEqual(parser.vl["LFAHDA_CLUSTER"]["HDA_CntrlModSta"], 2)
     self.assertEqual(parser.vl["LFAHDA_CLUSTER"]["HDA_OptUsmSta"], 2)
-    self.assertEqual((parser.vl["ADRV_0x1ea"]["SET_ME_FF"], parser.vl["ADRV_0x200"]["SET_ME_E1"]), (255, 225))
+    self.assertEqual(parser.vl["ADRV_0x200"]["SET_ME_E1"], 225)
     self.assertAlmostEqual(parser.vl["SCC_CONTROL"]["ACC_ObjDist"], 204.6)
 
   def test_radar_without_the_lead_of_the_adas_unit(self):

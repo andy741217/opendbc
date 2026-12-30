@@ -268,7 +268,8 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
     if self.escc:
       # Nothing for the ADAS unit: it goes on with the driver's real pedals, buttons and hands, so its own cruise control is off when the driver
       # expects it. The ESCC gives it back the car if we stop.
-      can_sends = [msg for msg in can_sends if msg[2] == self.CAN.ECAN]
+      # The ESCC also draws the cars around us, into the ADAS unit's own 0x1EA. It passes only while we don't send one.
+      can_sends = [msg for msg in can_sends if msg[2] == self.CAN.ECAN and msg[0] != 0x1EA]
     return can_sends
 
   def create_canfd_msgs(self, apply_steer_req, apply_torque, set_speed_in_units, accel, stopping, hud_control, CS, CC):
