@@ -111,7 +111,8 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.ACCMode = 0
     self.LFA_ICON = 0
 
-    if is_canfd_escc(CP):
+    self.escc = is_canfd_escc(CP)
+    if self.escc:
       self.lfa, self.scc_control, self.lfahda_cluster, self.adrv_0x1ea, self.adrv_0x200 = map(escc_template, ESCC_TEMPLATES)
 
   def _update_camera_scc_templates(self, can_parsers) -> None:

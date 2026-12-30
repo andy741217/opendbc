@@ -654,6 +654,18 @@ class TestEV6ESCC(unittest.TestCase):
     self.assertEqual(parser.vl["ADRV_0x200"]["SET_ME_E1"], 225)
     self.assertAlmostEqual(parser.vl["SCC_CONTROL"]["ACC_ObjDist"], 204.6)
 
+  def test_cluster_shows_the_main_switch(self):
+    for fp, off in ((escc_fingerprint_at_camera(), 0), (ev6_adas_fingerprint(), 1)):
+      CI = CarInterface(*self.params(fp))
+      CI.CS.scc_control = {"MainMode_ACC": 1}
+      sent = {}
+      packer = type("Packer", (), {"make_can_msg": staticmethod(lambda name, bus, values, rx_counter=None: sent.update(values))})
+      for available, enabled, expected in ((False, False, off), (True, False, 1), (True, True, 1), (False, True, off)):
+        CI.CS.out.cruiseState.available = available
+        create_acc_control_scc2(packer, CI.CC.CAN, enabled, 0.0, 1.0, False, False, 50, structs.CarControl().hudControl, CI.CS)
+        self.assertEqual(sent["MainMode_ACC"], expected)
+        self.assertEqual(sent["ACCMode"], int(available and enabled))
+
   def test_radar_without_the_lead_of_the_adas_unit(self):
     RI = CarInterface.RadarInterface(*self.params(escc_fingerprint_at_camera()))
     self.assertIsNone(RI.rcp_scc)

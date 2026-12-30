@@ -487,7 +487,8 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
   rx_counter = values.pop("COUNTER", None)
   values.update({
     "ACCMode": 0 if not enabled else (2 if gas_override else 1),
-    "MainMode_ACC": 1,
+    # With the ESCC nobody but us shows the driver whether the main switch is on. Without it the cluster always said CRUISE
+    "MainMode_ACC": int(CS.out.cruiseState.available) if getattr(CS, "escc", False) else 1,
     "StopReq": 1 if acc_control_enabled and (stopping or soft_hold_active) else 0,
     "aReqValue": a_val,
     "aReqRaw": a_raw,
