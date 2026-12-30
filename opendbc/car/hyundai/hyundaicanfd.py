@@ -378,7 +378,7 @@ def create_tcs_messages(packer, CAN, CS):
   return ret
 
 
-def fill_cluster_lead(values, lead):
+def fill_cluster_lead(values, lead, lateral=0.0):
   """Show openpilot's lead in the cluster when the car reports none, which is always the case while its own cruise control is off.
 
   lead: (distance m, relative speed m/s) or None. A lead that the car reports itself stays as it is.
@@ -390,7 +390,7 @@ def fill_cluster_lead(values, lead):
     return
   values["ACC_ObjDist"] = float(np.clip(distance, 0.1, 204.0))
   values["ACC_ObjRelSpd"] = float(np.clip(rel_speed, -100.0, 100.0))
-  values["ACC_ObjLatPos"] = 0.0
+  values["ACC_ObjLatPos"] = lateral
   values["HUD_LEAD_INFO"] = 1 if rel_speed > 0.3 else 2
 
 
@@ -455,7 +455,7 @@ def fill_cluster_lane_change(values, lamp):
 
 
 def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopping, gas_override, set_speed,
-                            hud_control, CS, tuning=None, stop_controller=None, lead=None, nav_lamp=0):
+                            hud_control, CS, tuning=None, stop_controller=None, lead=None, nav_lamp=0, lead_lateral=0.0):
   if getattr(CS, "scc_control", None) is None:
     return None, accel_value_last
   interlock_active = bool(getattr(CS, "brakeHoldActive", False) or getattr(CS, "parkingBrake", False))
@@ -504,7 +504,7 @@ def create_acc_control_scc2(packer, CAN, enabled, accel_value_last, accel, stopp
     "AccelLimitBandUpper": 0.0,
     "AccelLimitBandLower": 0.0,
   })
-  fill_cluster_lead(values, lead)
+  fill_cluster_lead(values, lead, lead_lateral)
   fill_cluster_nav(values, nav_lamp)
   msg = packer.make_can_msg("SCC_CONTROL", CAN.ECAN, values, rx_counter=rx_counter)
   return msg, values["aReqValue"]
@@ -620,8 +620,100 @@ def fill_ev6_cluster_corner_targets(values, points, lock=None, now=0.0):
     values.update({signal: 1, f"{signal}_DISTANCE": distance, f"{signal}_LATERAL": max(lateral - 0.5, 2.7)})
 
 
+class EV6LeadHandover:
+  """Match the displayed lead to one of our front corner icons, after slot selection.
+
+  Adapted from sunnypilot/opendbc LeadHandover (4009e824). Use the EV6 track ID and
+  raw lateral distance from the slot lock, before the cluster's 2.7 m display floor.
+  """
+  ENTER, KEEP = 3.0, 5.0
+  SIDE_MIN, MAX_DY = 1.5, 1.2
+  LATERAL_RATE = 1.2  # m/s
+
+  def __init__(self):
+    self.reset()
+
+  def reset(self):
+    self.match = None
+    self.lateral = 0.0  # SCC positive right, leadOne.yRel positive left
+    self.distance = None
+    self.lead_id = -1
+    self.last_update = None
+
+  def _same_lead(self, distance, lead_one):
+    if self.lead_id >= 0 and lead_one.radarTrackId >= 0 and self.lead_id != lead_one.radarTrackId:
+      return False
+    if abs(lead_one.yRel) >= self.SIDE_MIN and lead_one.yRel * self.lateral > 0:
+      return False
+    return self.distance is not None and abs(distance - self.distance) <= max(3.0, 0.1 * self.distance)
+
+  def lateral_for(self, CS, lead, lead_one):
+    # Never carry an offset onto a different target between two 0x1EA frames.
+    if not self.lateral:
+      return 0.0
+    stamp, _ = getattr(CS, "ev6_cluster_radar_snapshot", (0.0, ()))
+    now = time.monotonic()
+    if (not CS.out.canValid or CS.adrv_0x1ea is None or not 0.0 <= now - stamp <= 0.25 or
+        self.last_update is None or not 0.0 <= now - self.last_update <= 0.25 or
+        lead is None or not lead_one.status or not math.isfinite(lead_one.yRel) or not self._same_lead(lead[0], lead_one)):
+      self.reset()
+    return self.lateral
+
+  def update(self, values, CS, lead, lead_one, lock, now):
+    scc = CS.scc_control
+    if (scc is None or lead is None or lead_one is None or not lead_one.status or
+        not all(math.isfinite(v) for v in (*lead, lead_one.yRel)) or not 0.3 < lead[0] <= 60.0):
+      self.reset()
+      return
+
+    distance, y = lead[0], lead_one.yRel
+    if self.last_update is None or not 0.0 <= now - self.last_update <= 0.25 or not self._same_lead(distance, lead_one):
+      self.reset()
+    dt = 0.0 if self.last_update is None else now - self.last_update
+    self.last_update, self.distance, self.lead_id = now, distance, lead_one.radarTrackId
+
+    # Never overwrite a factory lead or remove a corner icon for a different factory lead.
+    stock = scc.get("HUD_LEAD_INFO", 0)
+    stock_distance = scc.get("ACC_ObjDist", 204.6)
+    if stock and (stock not in (1, 2) or not math.isfinite(stock_distance) or abs(stock_distance - distance) >= self.ENTER):
+      self.reset()
+      return
+
+    side = abs(y) >= self.SIDE_MIN
+    slot = self.match[0] if self.match else None
+    if side:
+      slot = "LF" if y > 0 else "RF"
+    match, target = None, 0.0
+    if slot in lock:
+      x, side_y, track, seen, _ = lock[slot]
+      same = self.match == (slot, track)
+      limit = self.KEEP if same else self.ENTER
+      # A coasting icon may keep an existing match but cannot start one. When
+      # the lead centers, don't re-show the old icon during its 300 ms hold.
+      aligned = side and abs(side_y - abs(y)) <= self.MAX_DY and (same or seen == now)
+      coasting = same and not side and (seen < now or side_y <= self.SIDE_MIN)
+      near = abs(x - distance) < limit and (not stock or abs(x - stock_distance) < limit)
+      if near and (aligned or coasting):
+        match = (slot, track)
+        if side:
+          target = -math.copysign(min(side_y, 5.5), y)  # signed 9-bit ACC_ObjLatPos, offset -20
+        # Only undo our own addition. Preserve all original slots, including both rear icons.
+        for suffix in ("", "_DISTANCE", "_LATERAL"):
+          key = f"{slot}_DETECT{suffix}"
+          values[key] = CS.adrv_0x1ea.get(key, 0)
+
+    if stock:
+      self.lateral = 0.0
+    elif match is not None and match != self.match:
+      self.lateral = target
+    else:
+      step = self.LATERAL_RATE * dt
+      self.lateral += max(-step, min(step, target - self.lateral))
+    self.match = match
+
+
 def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enable_corner_radar,
-                               stopping, now_nanos=None, lane_change_lamp=0):
+                               stopping, now_nanos=None, lane_change_lamp=0, handover=None, lead=None, lead_one=None):
   ret = []
   interlock_active = bool(getattr(CS, "brakeHoldActive", False) or getattr(CS, "parkingBrake", False))
   HDA_CntrlModSta = 0
@@ -666,13 +758,20 @@ def create_camera_scc_messages(CP, packer, CAN, frame, CC, CS, hud_control, enab
       mag = min(abs(curvature), 15)
       values["LANELINE_CURVATURE"] = (mag + (-1 if curvature < 0 else 0)) if CC.latActive else 0
       values["LANELINE_CURVATURE_DIRECTION"] = 1 if curvature < 0 and CC.latActive else 0
-      if CP.carFingerprint == "KIA_EV6" and enable_corner_radar > 0 and CS.out.canValid:
+      if CP.carFingerprint == "KIA_EV6" and enable_corner_radar > 0:
+        now = time.monotonic()
         stamp, points = getattr(CS, "ev6_cluster_radar_snapshot", (0.0, ()))
-        if 0.0 <= time.monotonic() - stamp <= 0.25:
-          lock = getattr(CS, "ev6_cluster_lock", None)
-          if lock is None:
-            lock = CS.ev6_cluster_lock = {}
-          fill_ev6_cluster_corner_targets(values, points, lock, time.monotonic())
+        lock = getattr(CS, "ev6_cluster_lock", None)
+        if lock is None:
+          lock = CS.ev6_cluster_lock = {}
+        if CS.out.canValid and 0.0 <= now - stamp <= 0.25:
+          fill_ev6_cluster_corner_targets(values, points, lock, now)
+          if handover is not None:
+            handover.update(values, CS, lead, lead_one, lock, now)
+        else:
+          lock.clear()
+          if handover is not None:
+            handover.reset()
       fill_cluster_lane_change(values, lane_change_lamp)
       ret.append(packer.make_can_msg("ADRV_0x1ea", CAN.ECAN, values, rx_counter=rx_counter))
 
