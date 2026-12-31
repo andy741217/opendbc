@@ -204,7 +204,7 @@ class TestSurroundObjects(unittest.TestCase):
   def test_real_frame(self):
     # an oncoming car next to us, recorded 2026-12-23
     self.rcp.update([(1, [(0x279, bytes.fromhex("f45948a700590269f45f05d503f01f0013d0c292a20a0000"), 1)])])
-    self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, -1.2, 8.5, -8.6, 0.0])
+    self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, -1.2, 8.5, -8.6, 0.0, 1.9, 180])
 
   def test_position(self):
     (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-120, 0, 0, 7)])
