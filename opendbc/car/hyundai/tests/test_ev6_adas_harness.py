@@ -193,8 +193,8 @@ class TestSurroundObjects(unittest.TestCase):
     self.rcp = CANParser("hyundai_canfd_rear_scan", [(a, 20) for bank in rs.SURROUND_BANKS for a in bank], 1)
     self.objects = rs.SurroundObjects()
 
-  def frame(self, x, y, vx, number, vy=0):
-    return self.packer.make_can_msg("CORNER_OBJECT_279", 1, {"X": x, "Y": y, "VX": vx, "VY": vy, "ID": number})[1]
+  def frame(self, x, y, vx, number, vy=0, length=4.4):
+    return self.packer.make_can_msg("CORNER_OBJECT_279", 1, {"X": x, "Y": y, "VX": vx, "VY": vy, "ID": number, "LENGTH": length})[1]
 
   def feed(self, t, first=(), second=(), bus=1):
     frames = [(base + i, bank[i] if i < len(bank) else self.EMPTY, bus) for base, bank in ((0x279, first), (0x241, second)) for i in range(4)]
@@ -204,7 +204,7 @@ class TestSurroundObjects(unittest.TestCase):
   def test_real_frame(self):
     # an oncoming car next to us, recorded 2026-12-23
     self.rcp.update([(1, [(0x279, bytes.fromhex("f45948a700590269f45f05d503f01f0013d0c292a20a0000"), 1)])])
-    self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, -1.2, 8.5, -8.6, 0.0, 1.9, 180])
+    self.assertEqual([round(v, 1) for v in self.rcp.vl["CORNER_OBJECT_279"].values()], [39, 4.4, -1.2, 8.5, -8.6, 0.0, 1.9, 180])
 
   def test_position(self):
     (number, d, y, v), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5), self.frame(20, 0, 0, 6), self.frame(-120, 0, 0, 7)])
@@ -240,6 +240,10 @@ class TestSurroundObjects(unittest.TestCase):
     self.feed(1.0, [self.frame(-10, 0, 0, 1)])
     self.assertEqual(self.objects.points(self.rcp, 1.5), [])
     self.assertEqual(self.feed(2.0, [self.frame(-10, 0, 0, 1)], bus=0), [])
+
+  def test_length(self):
+    (number, *_), = self.feed(1.0, [self.frame(-10, 3.2, 2, 5, length=2.2)])
+    self.assertAlmostEqual(self.objects.tracks[number][-1], 2.2)
 
   def test_never_given_to_control(self):
     interface.Params = lambda: FakeParams(RLOG_PARAMS)

@@ -366,6 +366,7 @@ BO_ 655 REAR_SCAN_28F: 32 XXX
  SG_ FLAG_55 : 248|8@1+ (1,0) [0|255] "" XXX
 BO_ 577 CORNER_OBJECT_241: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -374,6 +375,7 @@ BO_ 577 CORNER_OBJECT_241: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 578 CORNER_OBJECT_242: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -382,6 +384,7 @@ BO_ 578 CORNER_OBJECT_242: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 579 CORNER_OBJECT_243: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -390,6 +393,7 @@ BO_ 579 CORNER_OBJECT_243: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 580 CORNER_OBJECT_244: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -398,6 +402,7 @@ BO_ 580 CORNER_OBJECT_244: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 581 CORNER_OBJECT_245: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -406,6 +411,7 @@ BO_ 581 CORNER_OBJECT_245: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 582 CORNER_OBJECT_246: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -414,6 +420,7 @@ BO_ 582 CORNER_OBJECT_246: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 583 CORNER_OBJECT_247: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -422,6 +429,7 @@ BO_ 583 CORNER_OBJECT_247: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 584 CORNER_OBJECT_248: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -430,6 +438,7 @@ BO_ 584 CORNER_OBJECT_248: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 585 CORNER_OBJECT_249: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -438,6 +447,7 @@ BO_ 585 CORNER_OBJECT_249: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 586 CORNER_OBJECT_24a: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -446,6 +456,7 @@ BO_ 586 CORNER_OBJECT_24a: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 587 CORNER_OBJECT_24b: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -454,6 +465,7 @@ BO_ 587 CORNER_OBJECT_24b: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 588 CORNER_OBJECT_24c: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -462,6 +474,7 @@ BO_ 588 CORNER_OBJECT_24c: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 589 CORNER_OBJECT_24d: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -470,6 +483,7 @@ BO_ 589 CORNER_OBJECT_24d: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 590 CORNER_OBJECT_24e: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -478,6 +492,7 @@ BO_ 590 CORNER_OBJECT_24e: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 591 CORNER_OBJECT_24f: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -486,6 +501,7 @@ BO_ 591 CORNER_OBJECT_24f: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 633 CORNER_OBJECT_279: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -494,6 +510,7 @@ BO_ 633 CORNER_OBJECT_279: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 634 CORNER_OBJECT_27a: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -502,6 +519,7 @@ BO_ 634 CORNER_OBJECT_27a: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 635 CORNER_OBJECT_27b: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -510,6 +528,7 @@ BO_ 635 CORNER_OBJECT_27b: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 636 CORNER_OBJECT_27c: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -518,6 +537,7 @@ BO_ 636 CORNER_OBJECT_27c: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 637 CORNER_OBJECT_27d: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -526,6 +546,7 @@ BO_ 637 CORNER_OBJECT_27d: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 638 CORNER_OBJECT_27e: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -534,6 +555,7 @@ BO_ 638 CORNER_OBJECT_27e: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 639 CORNER_OBJECT_27f: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -542,6 +564,7 @@ BO_ 639 CORNER_OBJECT_27f: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 640 CORNER_OBJECT_280: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -550,6 +573,7 @@ BO_ 640 CORNER_OBJECT_280: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 641 CORNER_OBJECT_281: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -558,6 +582,7 @@ BO_ 641 CORNER_OBJECT_281: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 642 CORNER_OBJECT_282: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -566,6 +591,7 @@ BO_ 642 CORNER_OBJECT_282: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 643 CORNER_OBJECT_283: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -574,6 +600,7 @@ BO_ 643 CORNER_OBJECT_283: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 644 CORNER_OBJECT_284: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -582,6 +609,7 @@ BO_ 644 CORNER_OBJECT_284: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 645 CORNER_OBJECT_285: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -590,6 +618,7 @@ BO_ 645 CORNER_OBJECT_285: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 646 CORNER_OBJECT_286: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
@@ -598,10 +627,11 @@ BO_ 646 CORNER_OBJECT_286: 24 XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
 BO_ 647 CORNER_OBJECT_287: 24 XXX
  SG_ ID : 24|6@1+ (1,0) [0|63] "" XXX
+ SG_ LENGTH : 41|7@1+ (0.1,0) [0|12.7] "m" XXX
  SG_ X : 64|12@1- (0.1,0) [-204.8|204.7] "m" XXX
  SG_ Y : 76|11@1- (0.1,0) [-102.4|102.3] "m" XXX
  SG_ VX : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
  SG_ VY : 98|10@1- (0.1,0) [-51.2|51.1] "m/s" XXX
  SG_ ABS_SPEED : 128|10@1+ (0.1,0) [0|102.3] "m/s" XXX
  SG_ HEADING : 138|9@1- (1,0) [-180|180] "deg" XXX
-CM_ BO_ 577 "Object lists of the corner radars, 0x241-0x24F and 0x279-0x287, one object each. X forward and Y left from the front bumper to the center of the object, VX and VY relative to us. ABS_SPEED is over the ground, without a sign, HEADING where the object goes: 0 as we do, 180 towards us, positive to the left, without meaning while it stands. Checked on 6 EV6 drives, not above 45 km/h of our own. An empty slot has X 204.7, speed 0 and heading 180.";
+CM_ BO_ 577 "Object lists of the corner radars, 0x241-0x24F and 0x279-0x287, one object each. X forward and Y left from the front bumper to the center of the object, VX and VY relative to us. ABS_SPEED is over the ground, without a sign, HEADING where the object goes: 0 as we do, 180 towards us, positive to the left, without meaning while it stands. LENGTH of the object, 4.4 until the radar knows better, also found so on a GV80 (ajouatom/openpilot 605). Checked on 6 EV6 drives, not above 45 km/h of our own. An empty slot has X 204.7, speed 0 and heading 180.";

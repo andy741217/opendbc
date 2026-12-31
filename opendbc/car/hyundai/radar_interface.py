@@ -583,6 +583,7 @@ class RadarInterface(RadarInterfaceBase, RadarInterfaceExt):
         pt = structs.RadarData.RadarPoint()
         pt.trackId, pt.radarSource, pt.measured = t_id, "corner430", True
         pt.dRel, pt.yRel, pt.vRel = d_rel, y_rel, v_rel
+        pt.trackState = round(self.surround.tracks[t_id][-1] * 10)  # here the length of the object in 0.1 m
         ret.append(pt)
       return ret
     except Exception:

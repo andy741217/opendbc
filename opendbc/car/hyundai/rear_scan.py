@@ -302,18 +302,18 @@ SURROUND_LAST_ID = 9999
 
 class SurroundObjects:
   def __init__(self):
-    self.tracks = {}  # our id -> (t, x, y, vx, vy, (bank, radar id))
+    self.tracks = {}  # our id -> (t, x, y, vx, vy, (bank, radar id), length)
     self.next_id = SURROUND_FIRST_ID
 
   @staticmethod
   def objects(rcp, now):
-    """Fresh objects of both banks, one entry per car: (t, x, y, vx, vy, (bank, radar id))"""
+    """Fresh objects of both banks, one entry per car: (t, x, y, vx, vy, (bank, radar id), length)"""
     first, second = [], []
     for bank, (addresses, found) in enumerate(zip(SURROUND_BANKS, (first, second), strict=True)):
       for address in addresses:
         t, o = rcp.ts_nanos[address]["X"] / 1e9, rcp.vl[address]
         if 0 <= now - t < SURROUND_MAX_AGE and o["X"] < SURROUND_EMPTY_X:
-          found.append((t, o["X"], o["Y"], o["VX"], o["VY"], (bank, int(o["ID"]))))
+          found.append((t, o["X"], o["Y"], o["VX"], o["VY"], (bank, int(o["ID"])), o["LENGTH"]))
 
     def same(a, b):
       dt = a[0] - b[0]  # the banks report up to one cycle apart
@@ -334,9 +334,9 @@ class SurroundObjects:
     for takeover in (False, True):
       left = []
       for o in waiting:
-        t, x, y, vx, vy, key = o
+        t, x, y, vx, vy, key, _ = o
         best = None
-        for number, (t0, x0, y0, vx0, vy0, key0) in old.items():
+        for number, (t0, x0, y0, vx0, vy0, key0, _) in old.items():
           if number in tracks or (key0[0] == key[0] or abs(vx - vx0) > SURROUND_SAME[2] if takeover else key0 != key):
             continue
           miss = math.hypot(x0 + vx0 * (t - t0) - x, y0 + vy0 * (t - t0) - y)
@@ -351,4 +351,4 @@ class SurroundObjects:
       tracks[self.next_id] = o
       self.next_id = SURROUND_FIRST_ID if self.next_id >= SURROUND_LAST_ID else self.next_id + 1
     self.tracks = tracks
-    return [(number, x - SURROUND_HALF_LENGTH, y + SURROUND_LATERAL_OFFSET, vx) for number, (_, x, y, vx, _, _) in tracks.items()]
+    return [(number, x - SURROUND_HALF_LENGTH, y + SURROUND_LATERAL_OFFSET, vx) for number, (_, x, y, vx, *_) in tracks.items()]
