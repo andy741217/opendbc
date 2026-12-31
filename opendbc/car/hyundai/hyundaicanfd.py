@@ -359,7 +359,8 @@ def create_lfahda_cluster_camera_scc(packer, CS, CAN, long_active, lat_active):
     return []
   values = copy.copy(CS.lfahda_cluster)
   rx_counter = values.pop("COUNTER", None)
-  values["HDA_CntrlModSta"] = 2 if long_active else 0
+  hda = getattr(CS, "adas_hda", None)  # the lamp says what the ADAS unit really does, as far as we are told
+  values["HDA_CntrlModSta"] = hda if hda is not None else 2 if long_active else 0
   values["HDA_LFA_SymSta"] = 2 if lat_active else 0
   return [packer.make_can_msg("LFAHDA_CLUSTER", CAN.ECAN, values, rx_counter=rx_counter)]
 

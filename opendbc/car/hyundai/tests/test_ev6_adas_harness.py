@@ -779,6 +779,34 @@ class TestEV6ESCC(unittest.TestCase):
     self.assertEqual(parser.vl["ADRV_0x200"]["SET_ME_E1"], 225)
     self.assertAlmostEqual(parser.vl["SCC_CONTROL"]["ACC_ObjDist"], 204.6)
 
+  def test_hda_lamp_is_that_of_the_adas_unit(self):
+    """The red panda repeats its HDA twice a second. Without the firmware that does, the lamp is our own speed control as before"""
+    def lamp(CI, start, steps, status, long=True):
+      CC = structs.CarControl(enabled=True, latActive=True, longActive=long).as_reader()
+      parser = CANParser(self.DBC, [("LFAHDA_CLUSTER", 20)], 0)
+      for i in range(start, start + steps):
+        t = i * 10_000_000
+        CI.update([(t, [CanData(0x18DAF1E6, status, 0)] if status and i % 50 == 0 else [])])
+        parser.update([(t, [m for m in CI.apply(CC, structs.CarControlSP(), t)[1] if m[0] == 0x1E0])])
+      self.assertEqual(parser.vl["LFAHDA_CLUSTER"]["HDA_LFA_SymSta"], 2)
+      return parser.vl["LFAHDA_CLUSTER"]["HDA_CntrlModSta"]
+
+    def status(hda):
+      return bytes([ord("N"), 1, hda, 0, 0, 0, 0, 0])
+
+    CI = CarInterface(*self.params(escc_fingerprint_at_camera()))
+    self.assertEqual(lamp(CI, 0, 100, None), 2)
+    self.assertEqual(lamp(CI, 100, 100, None, long=False), 0)
+    for n, (hda, expected) in enumerate(((0, 0), (1, 1), (2, 2), (3, 0), (2, 2))):
+      for long in (True, False):
+        self.assertEqual(lamp(CI, 200 + 200 * n + 100 * (not long), 100, status(hda), long), expected)
+    self.assertEqual(lamp(CI, 1200, 150, None), 2)  # one lost is nothing
+    self.assertEqual(lamp(CI, 1350, 100, None), 0)  # gone: nobody knows
+
+    CI = CarInterface(*self.params(ev6_adas_fingerprint()))  # the ADAS harness has no red panda
+    self.assertNotIn(0x18DAF1E6, CI.can_parsers["carrot_pt"].addresses)
+    self.assertIsNone(CI.CS.adas_hda)
+
   def test_cluster_shows_the_main_switch(self):
     for fp, off in ((escc_fingerprint_at_camera(), 0), (ev6_adas_fingerprint(), 1)):
       CI = CarInterface(*self.params(fp))

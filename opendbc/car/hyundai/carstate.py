@@ -32,6 +32,23 @@ ESCC_TEMPLATES = {
 }
 
 
+ESCC_STATUS = "ESCC_ADAS_STATUS"
+ESCC_STATUS_MAGIC = ord("N")
+ESCC_STATUS_FRESH = 2_000_000_000  # ns, it comes twice a second
+
+
+def escc_hda(parser) -> int | None:
+  """HDA of the ADAS unit as the ESCC repeats it: 0 off, 1 ready, 2 active. None without the HDA firmware, which alone says it"""
+  if parser is None:
+    return None
+  stamp = parser.ts_nanos[ESCC_STATUS]["HDA_CntrlModSta"]
+  status = parser.vl[ESCC_STATUS]
+  if stamp == 0 or status["MAGIC"] != ESCC_STATUS_MAGIC:
+    return None
+  hda = int(status["HDA_CntrlModSta"])
+  return hda if hda in (1, 2) and parser._last_update_nanos - stamp < ESCC_STATUS_FRESH else 0
+
+
 def escc_template(name: str) -> dict[str, float]:
   signals = DBCFile(CARROT_CANFD_DBC).name_to_msg[name].sigs
   return {**{s: 0 for s in signals if s not in ("COUNTER", "CHECKSUM")}, **ESCC_TEMPLATES[name]}
@@ -99,6 +116,7 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
     self.lfa_alt = None
     self.scc_control = None
     self.lfahda_cluster = None
+    self.adas_hda = None  # only with the ESCC, see escc_hda
     self.adrv_0x161 = None
     self.adrv_0x1ea = None
     self.adrv_0x200 = None
@@ -127,6 +145,8 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         self.cruise_buttons_msg = copy.copy(carrot_pt.vl["CRUISE_BUTTONS"])
       if 0x2AF in carrot_pt.seen_addresses:
         self.steer_touch_2af = copy.copy(carrot_pt.vl["STEER_TOUCH_2AF"])
+    if self.escc:
+      self.adas_hda = escc_hda(carrot_pt)
     if carrot_cam is not None:
       if 0x12A in carrot_cam.seen_addresses:
         self.lfa = copy.copy(carrot_cam.vl["LFA"])
@@ -431,6 +451,8 @@ class CarState(CarStateBase, EsccCarStateBase, MadsCarState, CarStateExt):
         ("ADRV_0x1ea", 20), ("ADRV_0x200", 20), ("ADRV_0x160", 50),
         ("ADRV_0x345", 5), ("ADRV_0x1da", 1),
       ]
+      if is_canfd_escc(CP):
+        pt_msgs.append((ESCC_STATUS, math.nan))  # not every firmware sends it
       parsers[CARROT_PT_KEY] = CANParser(CARROT_CANFD_DBC, pt_msgs, CAN.ECAN)
       if not is_canfd_escc(CP):  # with the ESCC the messages of the ADAS unit do not reach us, see ESCC_TEMPLATES
         parsers[CARROT_CAM_KEY] = CANParser(CARROT_CANFD_DBC, cam_msgs, CAN.CAM)
