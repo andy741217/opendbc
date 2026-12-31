@@ -343,13 +343,30 @@ BO_ 354 CCNC_0x162: 32 CCNC
 BO_ 357 SPAS1: 24 APRK
  SG_ CHECKSUM : 0|16@1+ (1,0) [0|65535] "" XXX
  SG_ COUNTER : 16|8@1+ (1,0) [0|0] "" XXX
- SG_ NEW_SIGNAL_2 : 90|3@1+ (1,0) [0|0] "" XXX
- SG_ NEW_SIGNAL_1 : 96|16@1- (0.1,0) [0|0] "" XXX
+ SG_ PDW_FRONT_LEFT : 40|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_FRONT_CENTER : 43|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_FRONT_RIGHT : 48|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_REAR_LEFT : 51|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_REAR_CENTER : 56|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_REAR_RIGHT : 59|3@1+ (1,0) [0|7] "" XXX
+ SG_ PDW_CHIME : 64|8@1+ (1,0) [0|255] "" XXX
+ SG_ PDW_FRONT_MAX : 74|2@1+ (1,0) [0|3] "" XXX
+ SG_ PDW_REAR_MAX : 76|2@1+ (1,0) [0|3] "" XXX
+ SG_ PARK_STEER_STATE : 90|3@1+ (1,0) [0|7] "" XXX
+ SG_ PARK_STEER_ANGLE_CMD : 96|16@1- (0.1,0) [-3276.8|3276.7] "deg" XXX
 
 BO_ 362 SPAS2: 32 APRK
  SG_ CHECKSUM : 0|16@1+ (1,0) [0|65535] "" XXX
  SG_ COUNTER : 16|8@1+ (1,0) [0|0] "" XXX
+ SG_ PARK_MESSAGE : 56|8@1+ (1,0) [0|255] "" XXX
+ SG_ PARK_STATE : 120|3@1+ (1,0) [0|7] "" XXX
+ SG_ PARK_ON : 124|1@1+ (1,0) [0|1] "" XXX
+ SG_ PARK_GEAR_REQ : 128|3@1+ (1,0) [0|7] "" XXX
  SG_ BLINKER_CONTROL : 133|3@1+ (1,0) [0|0] "" XXX
+ SG_ PARK_STOP_REQ : 144|3@1+ (1,0) [0|7] "" XXX
+ SG_ PARK_SPEED_CMD : 152|12@1+ (0.01,0) [0|40.95] "km/h" XXX
+ SG_ PARK_STEER_RAMP : 168|8@1+ (1,0) [0|255] "%" XXX
+ SG_ PARK_HEADING : 224|16@1+ (0.001,0) [0|65.535] "rad" XXX
 
 BO_ 373 TCS: 24 XXX
  SG_ CHECKSUM : 0|16@1+ (1,0) [0|65535] "" XXX
@@ -1189,3 +1206,23 @@ VAL_ 1041 DRIVER_REAR_DOOR 0 "Closed" 1 "Opened";
 VAL_ 1041 PASSENGER_REAR_DOOR 0 "Closed" 1 "Opened";
 VAL_ 1144 DRIVE_MODE2 3 "Set Sport" 1 "Set Normal" 2 "Set Eco";
 VAL_ 1240 DISTANCE_UNIT 1 "Miles" 0 "Kilometers";
+CM_ BO_ 357 "Parking computer of a 2022 EV6 (HDA2), read from its automatic parking. PDW_ are the ultrasonic zones for the display: levels only, no distances";
+CM_ SG_ 357 PDW_FRONT_LEFT "front left, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+CM_ SG_ 357 PDW_FRONT_CENTER "front center, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+CM_ SG_ 357 PDW_FRONT_RIGHT "front right, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+CM_ SG_ 357 PDW_REAR_LEFT "rear left, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+CM_ SG_ 357 PDW_REAR_CENTER "rear center, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+CM_ SG_ 357 PDW_REAR_RIGHT "rear right, level 0 none 1 about 61-120 cm 2 about 31-60 cm 3 within 30 cm";
+VAL_ 357 PDW_FRONT_LEFT 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_FRONT_CENTER 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_FRONT_RIGHT 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_REAR_LEFT 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_REAR_CENTER 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_REAR_RIGHT 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_FRONT_MAX 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_REAR_MAX 0 "none" 1 "61-120cm" 2 "31-60cm" 3 "within 30cm" ;
+VAL_ 357 PDW_CHIME 0 "none" 3 "reverse or parking starts" 8 "space found" 9 "parking ended" ;
+VAL_ 357 PARK_STEER_STATE 2 "off at speed (seen once)" 3 "standby" 4 "request" 5 "active" ;
+VAL_ 362 PARK_STATE 3 "standby" 4 "request" 5 "active" 7 "ending" ;
+VAL_ 362 PARK_GEAR_REQ 0 "none" 1 "P" 2 "R" 3 "N" 4 "D" ;
+VAL_ 362 PARK_STOP_REQ 0 "go" 5 "stop" 6 "hold" ;
