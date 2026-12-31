@@ -5,8 +5,51 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 from abc import ABC, abstractmethod
-from opendbc.car import structs
+from opendbc.car import DT_CTRL, structs
 from opendbc.car.hyundai.values import HyundaiFlags
+
+
+class ClusterLead:
+  """The car ahead as the cluster shows it, never what we drive by.
+
+  With two cars ahead the lead may go to and fro between them several times a second. The icon stays with the one it shows, moves on
+  with its speed, and goes to the other one once that has been the lead for a while: sooner for a nearer one. After sunnypilot/opendbc
+  LeadDataCarController (LEAD_JUMP_*).
+  """
+  JUMP_MIN, JUMP_FRAC = 3.0, 0.1       # m, part of the distance
+  HOLD_NEARER, HOLD_FARTHER = 0.15, 1.0  # s
+  RC = 0.25                             # s
+  SLIDE_MAX = 15.0                      # m, farther than that the icon does not slide but starts anew
+
+  def __init__(self):
+    self.reset()
+
+  def reset(self):
+    self.distance = self.speed = None
+    self.other = 0.0
+    self.waiting = False  # shows another car than the lead
+
+  def update(self, distance: float, speed: float) -> tuple[float, float]:
+    if self.distance is None:
+      self.distance, self.speed = distance, speed
+      return self.distance, self.speed
+    ahead = self.distance + self.speed * DT_CTRL
+    off = distance - ahead
+    if abs(off) > max(self.JUMP_MIN, self.JUMP_FRAC * ahead):
+      self.other += DT_CTRL
+      self.waiting = self.other < (self.HOLD_NEARER if off < 0 else self.HOLD_FARTHER)
+      if self.waiting:
+        self.distance = max(ahead, 0.1)
+        return self.distance, self.speed
+      if abs(off) > self.SLIDE_MAX:
+        self.distance, self.speed, self.other = distance, speed, 0.0
+        return self.distance, self.speed
+    else:
+      self.other, self.waiting = 0.0, False
+    gain = DT_CTRL / (self.RC + DT_CTRL)
+    self.distance = max(ahead + gain * off, 0.1)
+    self.speed += gain * (speed - self.speed)
+    return self.distance, self.speed
 
 
 class LeadData(ABC):
@@ -75,6 +118,8 @@ class LeadDataCarController:
     self.object_gap = 0
     self.lead_distance = 0
     self.lead_rel_speed = 0
+    self.cluster_filter = ClusterLead()
+    self.cluster_lead_one = {}  # the lead that belongs to it
     self.cluster_lead = None  # (distance, relative speed) for the cluster, held while the lead drops out for a moment
 
   def _update_object_gap(self, lead_distance: float | None):
@@ -110,8 +155,11 @@ class LeadDataCarController:
     self._update_lead_visible_hysteresis(self.lead_one.status)
     if not self.lead_visible:
       self.cluster_lead = None
+      self.cluster_filter.reset()
     elif self.lead_one.status:
-      self.cluster_lead = (self.lead_distance, self.lead_rel_speed)
+      self.cluster_lead = self.cluster_filter.update(self.lead_distance, self.lead_rel_speed)
+    if not self.cluster_filter.waiting:
+      self.cluster_lead_one = self.lead_one
     self._update_object_gap(self.lead_distance)
 
   @property

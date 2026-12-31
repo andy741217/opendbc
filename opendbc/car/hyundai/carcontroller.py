@@ -252,9 +252,9 @@ class CarController(CarControllerBase, CcncCarController, EsccCarController, Lea
       scene = hyundaicanfd.create_camera_scc_messages(
         self.CP, self.packer_carrot, self.CAN, self.frame, CC, CS, hud_control,
         self.enable_corner_radar, stopping, lane_change_lamp=lane_change_lamp,
-        handover=self.cluster_handover, lead=lead, lead_one=self.lead_one)
+        handover=self.cluster_handover, lead=lead, lead_one=self.cluster_lead_one)
       if self.frame % 2 == 0:
-        lateral = self.cluster_handover.lateral_for(CS, lead, self.lead_one) if self.cluster_handover is not None else 0.0
+        lateral = self.cluster_handover.lateral_for(CS, lead, self.cluster_lead_one) if self.cluster_handover is not None else 0.0
         msg, self.accel_value_last = hyundaicanfd.create_acc_control_scc2(
           self.packer_carrot, self.CAN, CC.enabled, self.accel_value_last, accel, stopping,
           CC.cruiseControl.override, set_speed_in_units, hud_control, CS, self.tuning,

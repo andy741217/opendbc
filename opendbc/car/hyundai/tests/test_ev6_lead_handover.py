@@ -65,6 +65,7 @@ class TestEV6LeadHandover(unittest.TestCase):
           self.assertEqual([scene[s + "_DETECT"] for s in (other, "LR", "RR")], [1, 1, 1])
 
   def test_distance_hysteresis_and_identity(self):
+    self.sp.leadOne.vRel = 0.0  # it keeps its distance
     _, scene = self.run_frames(51, point(23.0, 2))
     self.assertEqual(scene["LF_DETECT"], 1)  # enter strictly below 3 m
     for x, visible in ((22.9, 0), (24.0, 0), (24.9, 0), (25.0, 1), (24.0, 1)):
@@ -132,7 +133,10 @@ class TestEV6LeadHandover(unittest.TestCase):
         if condition == "nan":
           self.sp.leadOne.yRel = float("nan")
         if condition == "new":
-          self.sp.leadOne.dRel = 35.0
+          self.sp.leadOne = structs.LeadData(dRel=35.0, yRel=0.0, vRel=-1.0, status=True, radarTrackId=36)
+          acc, scene = self.run_frames(50, point(20, 2))
+          self.assertEqual((acc["ACC_ObjLatPos"], scene["LF_DETECT"]), (-2.0, 0))  # not yet: the icon and its side are still the old car's
+          self.run_frames(60, point(20, 2))
         acc, scene = self.run_frames(10, point(20, 2), age=0.26 if condition == "stale" else 0.0)
         self.assertAlmostEqual(acc["ACC_ObjLatPos"], 0.0)
         self.assertEqual(scene["LF_DETECT"], int(condition not in ("stale", "invalid")))

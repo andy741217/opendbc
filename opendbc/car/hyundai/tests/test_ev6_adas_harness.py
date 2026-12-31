@@ -141,9 +141,33 @@ class TestEV6ADASHarness(unittest.TestCase):
         c.update_lead_data(SimpleNamespace(leadOne=SimpleNamespace(status=status, dRel=distance, vRel=-1.0), leadTwo=None))
       return c.cluster_lead
     self.assertIsNone(feed(True, 20))               # only a flash
-    self.assertEqual(feed(True, 60), (20.0, -1.0))
-    self.assertEqual(feed(False, 30, 0.0), (20.0, -1.0))  # drops out for a moment
+    shown = feed(True, 60)
+    self.assertAlmostEqual(shown[0], 20.0, delta=0.3)
+    self.assertEqual(shown[1], -1.0)
+    self.assertEqual(feed(False, 30, 0.0), shown)  # drops out for a moment
     self.assertIsNone(feed(False, 40, 0.0))
+
+  def test_cluster_lead_does_not_jump(self):
+    c = LeadDataCarController(None)
+    def feed(distance, speed=0.0):
+      c.update_lead_data(SimpleNamespace(leadOne=SimpleNamespace(status=True, dRel=distance, vRel=speed), leadTwo=None))
+      return c.cluster_lead
+    for _ in range(100):
+      feed(52.0)
+    # two cars ahead that take turns, as on 12-31: the icon stays with the first, what we drive by does not wait
+    for i in range(400):
+      raw = 61.0 if i // 10 % 2 else 52.0
+      self.assertAlmostEqual(feed(raw)[0], 52.0, delta=0.1)
+      self.assertEqual(c.lead_distance, raw)
+    # one that stays nearer is there within a second and gets there without a jump
+    way = [feed(40.0)[0] for _ in range(150)]
+    self.assertAlmostEqual(way[-1], 40.0, delta=0.2)
+    self.assertLess(way[80], 42.5)
+    self.assertLess(max(abs(b - a) for a, b in zip(way, way[1:], strict=False)), 0.6)
+    # a car that approaches is followed without a lag
+    for i in range(300):
+      shown = feed(40.0 - 0.05 * i, -5.0)[0]
+    self.assertAlmostEqual(shown, 40.0 - 0.05 * 299, delta=0.2)
 
   def test_car_params_match_rlog(self):
     cp = CarInterface.get_params(CAR.KIA_EV6, ev6_adas_fingerprint(), [], True, False, False)
