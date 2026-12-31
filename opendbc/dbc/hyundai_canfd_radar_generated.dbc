@@ -38,14 +38,14 @@ BU_: XXX
     
 BO_ 528 RADAR_TRACK_210: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -53,14 +53,14 @@ BO_ 528 RADAR_TRACK_210: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -70,14 +70,14 @@ BO_ 528 RADAR_TRACK_210: 32 RADAR
     
 BO_ 529 RADAR_TRACK_211: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -85,14 +85,14 @@ BO_ 529 RADAR_TRACK_211: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -102,14 +102,14 @@ BO_ 529 RADAR_TRACK_211: 32 RADAR
     
 BO_ 530 RADAR_TRACK_212: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -117,14 +117,14 @@ BO_ 530 RADAR_TRACK_212: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -134,14 +134,14 @@ BO_ 530 RADAR_TRACK_212: 32 RADAR
     
 BO_ 531 RADAR_TRACK_213: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -149,14 +149,14 @@ BO_ 531 RADAR_TRACK_213: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -166,14 +166,14 @@ BO_ 531 RADAR_TRACK_213: 32 RADAR
     
 BO_ 532 RADAR_TRACK_214: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -181,14 +181,14 @@ BO_ 532 RADAR_TRACK_214: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -198,14 +198,14 @@ BO_ 532 RADAR_TRACK_214: 32 RADAR
     
 BO_ 533 RADAR_TRACK_215: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -213,14 +213,14 @@ BO_ 533 RADAR_TRACK_215: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -230,14 +230,14 @@ BO_ 533 RADAR_TRACK_215: 32 RADAR
     
 BO_ 534 RADAR_TRACK_216: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -245,14 +245,14 @@ BO_ 534 RADAR_TRACK_216: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -262,14 +262,14 @@ BO_ 534 RADAR_TRACK_216: 32 RADAR
     
 BO_ 535 RADAR_TRACK_217: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -277,14 +277,14 @@ BO_ 535 RADAR_TRACK_217: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -294,14 +294,14 @@ BO_ 535 RADAR_TRACK_217: 32 RADAR
     
 BO_ 536 RADAR_TRACK_218: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -309,14 +309,14 @@ BO_ 536 RADAR_TRACK_218: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -326,14 +326,14 @@ BO_ 536 RADAR_TRACK_218: 32 RADAR
     
 BO_ 537 RADAR_TRACK_219: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -341,14 +341,14 @@ BO_ 537 RADAR_TRACK_219: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -358,14 +358,14 @@ BO_ 537 RADAR_TRACK_219: 32 RADAR
     
 BO_ 538 RADAR_TRACK_21a: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -373,14 +373,14 @@ BO_ 538 RADAR_TRACK_21a: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -390,14 +390,14 @@ BO_ 538 RADAR_TRACK_21a: 32 RADAR
     
 BO_ 539 RADAR_TRACK_21b: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -405,14 +405,14 @@ BO_ 539 RADAR_TRACK_21b: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -422,14 +422,14 @@ BO_ 539 RADAR_TRACK_21b: 32 RADAR
     
 BO_ 540 RADAR_TRACK_21c: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -437,14 +437,14 @@ BO_ 540 RADAR_TRACK_21c: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -454,14 +454,14 @@ BO_ 540 RADAR_TRACK_21c: 32 RADAR
     
 BO_ 541 RADAR_TRACK_21d: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -469,14 +469,14 @@ BO_ 541 RADAR_TRACK_21d: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -486,14 +486,14 @@ BO_ 541 RADAR_TRACK_21d: 32 RADAR
     
 BO_ 542 RADAR_TRACK_21e: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -501,14 +501,14 @@ BO_ 542 RADAR_TRACK_21e: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -518,14 +518,14 @@ BO_ 542 RADAR_TRACK_21e: 32 RADAR
     
 BO_ 543 RADAR_TRACK_21f: 32 RADAR
  SG_ NEW_SIGNAL_25 : 26|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_24 : 28|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION1 : 28|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_21 : 36|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_20 : 39|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT1 : 47|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE1 : 51|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_14 : 55|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE1 : 54|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_5 : 63|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO1 : 63|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST1 : 64|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST1 : 76|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED1 : 88|14@1- (0.01,0) [0|16383] "" XXX
@@ -533,14 +533,14 @@ BO_ 543 RADAR_TRACK_21f: 32 RADAR
  SG_ LAT_SPEED1 : 104|13@1- (0.01,0) [0|8191] "" XXX
  SG_ REL_ACCEL1 : 118|10@1- (0.05,0) [0|1023] "" XXX
  SG_ NEW_SIGNAL_27 : 154|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_26 : 156|2@0+ (1,0) [0|3] "" XXX
+ SG_ MOTION2 : 156|2@0+ (1,0) [0|3] "" XXX
  SG_ NEW_SIGNAL_23 : 164|5@0+ (1,0) [0|31] "" XXX
  SG_ NEW_SIGNAL_22 : 167|3@0+ (1,0) [0|7] "" XXX
  SG_ VALID_CNT2 : 175|8@0+ (1,0) [0|255] "" XXX
  SG_ COAST_AGE2 : 179|4@0+ (1,0) [0|15] "" XXX
  SG_ NEW_SIGNAL_12 : 183|1@0+ (1,0) [0|1] "" XXX
  SG_ STATE2 : 182|3@0+ (1,0) [0|7] "" XXX
- SG_ NEW_SIGNAL_11 : 191|8@0- (1,0) [0|255] "" XXX
+ SG_ ECHO2 : 191|8@0- (1,0) [0|255] "" XXX
  SG_ LONG_DIST2 : 192|12@1+ (0.05,0) [0|4095] "" XXX
  SG_ LAT_DIST2 : 204|12@1- (0.05,0) [0|4095] "" XXX
  SG_ REL_SPEED2 : 216|14@1- (0.01,0) [0|16383] "" XXX
@@ -1302,3 +1302,37 @@ BO_ 1053 RADAR_TRACK_41d: 24 RADAR
  SG_ LAT_DIST : 75|12@1- (0.05,0) [-102.4|102.35] "m" XXX
  SG_ REL_SPEED : 87|11@1- (0.1,0) [-102.4|102.3] "m/s" XXX
     
+
+CM_ BO_ 528 "0x210-0x21F, two targets each. ECHO: how strong the echo is, maybe dBsm. Beyond 20 m driving cars are above 0 and two-wheelers below, nearer the middle is about -5.5; useless for what stands. MOTION: 1 stands, 2 was seen driving our way, also after it stopped, 0 not known yet or oncoming. Six drives of an EV6 up to 45 km/h, 2026-12-31.";
+VAL_ 528 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 528 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 529 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 529 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 530 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 530 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 531 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 531 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 532 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 532 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 533 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 533 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 534 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 534 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 535 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 535 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 536 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 536 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 537 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 537 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 538 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 538 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 539 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 539 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 540 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 540 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 541 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 541 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 542 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 542 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 543 MOTION1 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
+VAL_ 543 MOTION2 0 "unknown or oncoming" 1 "stands" 2 "seen driving our way";
