@@ -179,6 +179,72 @@ BO_ 388 CORNER_RADAR_180_OBJECTS_184: 32 RADAR
 CM_ BO_ 388 "As 0x180.";
 BA_ "GenMsgCycleTime" BO_ 388 30;
 
+BO_ 438 FRONT_CAMERA_OBJECTS_1B6: 32 RADAR
+ SG_ SLOT1_QUAL_LEVEL : 24|7@1+ (1,0) [0|100] "%" XXX
+ SG_ SLOT1_AGE : 32|8@1+ (1,0) [0|255] "" XXX
+ SG_ SLOT1_MOTION : 40|4@1+ (1,0) [0|15] "" XXX
+ SG_ SLOT1_OBJECT_ID : 44|7@1+ (1,0) [0|127] "" XXX
+ SG_ SLOT1_WIDTH : 51|7@1+ (0.025,0) [0|3.175] "m" XXX
+ SG_ SLOT1_KIND : 60|3@1+ (1,0) [0|7] "" XXX
+ SG_ SLOT1_REL_POS_X : 64|13@1+ (0.05,0) [0|409.55] "m" XXX
+ SG_ SLOT1_REL_POS_Y : 78|12@1+ (0.05,-102.4) [-102.4|102.35] "m" XXX
+ SG_ SLOT1_REL_VEL_X : 91|12@1+ (0.05,-100) [-100|104.75] "m/s" XXX
+ SG_ SLOT1_REL_VEL_Y : 104|10@1+ (0.05,-25) [-25|26.15] "m/s" XXX
+ SG_ SLOT1_REL_ACCEL_X : 115|9@1- (0.05,0) [-12.8|12.75] "m/s^2" XXX
+ SG_ SLOT1_ALIVE : 124|4@1+ (1,0) [0|15] "" XXX
+ SG_ SLOT2_QUAL_LEVEL : 152|7@1+ (1,0) [0|100] "%" XXX
+ SG_ SLOT2_AGE : 160|8@1+ (1,0) [0|255] "" XXX
+ SG_ SLOT2_MOTION : 168|4@1+ (1,0) [0|15] "" XXX
+ SG_ SLOT2_OBJECT_ID : 172|7@1+ (1,0) [0|127] "" XXX
+ SG_ SLOT2_WIDTH : 179|7@1+ (0.025,0) [0|3.175] "m" XXX
+ SG_ SLOT2_KIND : 188|3@1+ (1,0) [0|7] "" XXX
+ SG_ SLOT2_REL_POS_X : 192|13@1+ (0.05,0) [0|409.55] "m" XXX
+ SG_ SLOT2_REL_POS_Y : 206|12@1+ (0.05,-102.4) [-102.4|102.35] "m" XXX
+ SG_ SLOT2_REL_VEL_X : 219|12@1+ (0.05,-100) [-100|104.75] "m/s" XXX
+ SG_ SLOT2_REL_VEL_Y : 232|10@1+ (0.05,-25) [-25|26.15] "m/s" XXX
+ SG_ SLOT2_REL_ACCEL_X : 243|9@1- (0.05,0) [-12.8|12.75] "m/s^2" XXX
+ SG_ SLOT2_ALIVE : 252|4@1+ (1,0) [0|15] "" XXX
+CM_ BO_ 438 "As 0x180, for the eleventh object. Empty as long as there are ten or fewer.";
+BA_ "GenMsgCycleTime" BO_ 438 30;
+
+BO_ 699 FRONT_CAMERA_HEADING_2BB: 32 RADAR
+ SG_ HEADING_01 : 24|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_02 : 34|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_03 : 44|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_04 : 54|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_05 : 64|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_06 : 74|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_07 : 84|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_08 : 94|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_09 : 104|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+ SG_ HEADING_10 : 114|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+CM_ BO_ 699 "Which way the objects of 0x180-0x184 point, 0 as we do, positive to the left. In the order of the list: 1 and 2 are SLOT1 and SLOT2 of 0x180, 3 and 4 of 0x181 and so on. For moving ones within 7.5 degrees for 80 %, but it sometimes takes the front for the rear.";
+BA_ "GenMsgCycleTime" BO_ 699 30;
+
+BO_ 700 FRONT_CAMERA_LENGTH_2BC: 32 RADAR
+ SG_ LENGTH_01 : 24|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_02 : 32|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_03 : 40|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_04 : 48|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_05 : 56|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_06 : 64|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_07 : 72|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_08 : 80|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_09 : 88|8@1+ (0.05,0) [0|12.75] "m" XXX
+ SG_ LENGTH_10 : 96|8@1+ (0.05,0) [0|12.75] "m" XXX
+CM_ BO_ 700 "Length of the objects of 0x180-0x184. In the order of the list: 1 and 2 are SLOT1 and SLOT2 of 0x180, 3 and 4 of 0x181 and so on. The factor fits cars (4.3) and trucks (8.6) but is not confirmed. Two-wheelers are always 2.8 and pedestrians 1.2, so not measured.";
+BA_ "GenMsgCycleTime" BO_ 700 30;
+
+BO_ 701 FRONT_CAMERA_HEADING_2BD: 32 RADAR
+ SG_ HEADING_11 : 24|10@1+ (0.01,-3.14) [-3.14|3.14] "rad" XXX
+CM_ BO_ 701 "As 0x2BB, for the object of 0x1B6.";
+BA_ "GenMsgCycleTime" BO_ 701 30;
+
+BO_ 702 FRONT_CAMERA_LENGTH_2BE: 32 RADAR
+ SG_ LENGTH_11 : 24|8@1+ (0.05,0) [0|12.75] "m" XXX
+CM_ BO_ 702 "As 0x2BC, for the object of 0x1B6.";
+BA_ "GenMsgCycleTime" BO_ 702 30;
+
 VAL_ 384 SLOT1_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8 "oncoming" 9 "crossing, not confirmed";
 VAL_ 384 SLOT1_KIND 1 "truck, not confirmed" 2 "car" 3 "two-wheeler" 5 "pedestrian, not confirmed";
 VAL_ 384 SLOT2_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8 "oncoming" 9 "crossing, not confirmed";
@@ -199,3 +265,7 @@ VAL_ 388 SLOT1_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8
 VAL_ 388 SLOT1_KIND 1 "truck, not confirmed" 2 "car" 3 "two-wheeler" 5 "pedestrian, not confirmed";
 VAL_ 388 SLOT2_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8 "oncoming" 9 "crossing, not confirmed";
 VAL_ 388 SLOT2_KIND 1 "truck, not confirmed" 2 "car" 3 "two-wheeler" 5 "pedestrian, not confirmed";
+VAL_ 438 SLOT1_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8 "oncoming" 9 "crossing, not confirmed";
+VAL_ 438 SLOT1_KIND 1 "truck, not confirmed" 2 "car" 3 "two-wheeler" 5 "pedestrian, not confirmed";
+VAL_ 438 SLOT2_MOTION 0 "unknown" 2 "stopped" 3 "not seen moving" 5 "same way" 8 "oncoming" 9 "crossing, not confirmed";
+VAL_ 438 SLOT2_KIND 1 "truck, not confirmed" 2 "car" 3 "two-wheeler" 5 "pedestrian, not confirmed";
